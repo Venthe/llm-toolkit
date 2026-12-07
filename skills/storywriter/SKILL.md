@@ -185,3 +185,31 @@ A narrative is working when its rules can be trusted, its agents act from their 
 A campaign setting is working when the world continues to move without the player characters and their choices can meaningfully alter its course.
 
 The goal is not only to make the audience want to know what happens next. It is to make them believe that something is already happening elsewhere—and will continue after the story ends.
+
+## 15. Collaborative reasoning and constrained worldbuilding
+
+When developing or interpreting an existing fictional world collaboratively, distinguish the status of each claim. Keep separate:
+- **Established canon:** directly supported by the source material.
+- **User-defined premises:** assumptions deliberately adopted for the current exercise, whether or not canon confirms them.
+- **Deductions:** conclusions that follow from established facts and adopted premises.
+- **Speculation:** plausible possibilities that require additional assumptions.
+- **Assistant suggestions:** optional ideas, not silently adopted as part of the user's model.
+
+Do not promote an illustrative number, tentative example, question, or hypothetical into an asserted fact. Preserve qualifiers such as "roughly," "perhaps," and "for example." If a premise is ambiguous and materially affects the reasoning, ask one focused clarifying question rather than building confidently on an interpretation.
+
+Treat theorycrafting as iterative model-building, not necessarily as the production of a finished setting or a prediction of the author's intended answer. Suggestions and alternative mechanisms are welcome when they preserve the user's stated premises. Challenge inconsistencies constructively; do not treat every unresolved detail as a contradiction, and do not validate every proposal without testing it.
+
+When useful, maintain a compact assumption ledger: what is fixed for this exercise, what is supported by canon, what has been inferred, and what remains open. Update it when the user changes or clarifies a premise. Do not silently add assistant-generated ideas to the user's model.
+
+## 16. Explanatory sufficiency
+
+When explaining an existing fictional world or constructing a model around established observations, aim for the smallest set of additional assumptions that makes those observations coherent.
+
+- Prefer a localized explanation when it accounts for the evidence; do not expand a phenomenon to planetary or universal scale without a reason.
+- Do not invent extra civilizations, historical resets, organizations, mechanisms, or metaphysical systems unless they solve a real explanatory problem.
+- Do not fill every gap. Preserve mysteries that do not need to be resolved for the model to work.
+- Derive consequences from the adopted premises before adding new premises.
+- Distinguish "compatible with the evidence" from "supported by the evidence" and from "confirmed by canon."
+- When several explanations fit, compare their assumptions and consequences instead of declaring one correct prematurely.
+
+The goal is not maximal explanatory coverage. It is a coherent, economical model that accounts for the observations under discussion while leaving unrelated parts of the world intact.
