@@ -1,34 +1,19 @@
-# Illustrative schema only. Create the referenced souls, skills, and MCP
-# definitions before using this as an actual profiles.yaml.
+# Illustrative schema only. Profiles are agent entries keyed by profile name.
+# Create referenced souls, skills, and MCP definitions before using this as an
+# actual profiles.yaml. `soul`, `skills`, and `mcp` are optional; omitted
+# skills or mcp lists default to empty, and an omitted soul infers
+# agents/<profile>.md or a blank agent identity.
 profiles:
   backend:
-    agents:
-      - key: system-architect
-        soul: agents/architect.md
-        skills:
-          - software-engineering/ltk-system-design
-          - software-engineering/ltk-architecture-review
-          - infrastructure/ltk-kubernetes
-          - infrastructure/ltk-terraform
-        mcp:
-          - github
-          - postgres
-
-      - key: reviewer
-        soul: agents/code-reviewer.md
-        skills:
-          - software-engineering/ltk-code-review
-          - software-engineering/ltk-security-review
-          - software-engineering/ltk-testing
-        mcp:
-          - github
+    soul: agents/backend.md
+    skills:
+      - software-engineering/ltk-software-development
+      - software-engineering/ltk-write-pull-request
+    mcp:
+      - github
 
   research:
-    agents:
-      - key: researcher
-        soul: agents/researcher.md
-        skills:
-          - research/ltk-web-research
-          - research/ltk-source-evaluation
-          - research/ltk-synthesis
-        mcp: []
+    soul: agents/research.md
+    skills:
+      - writing/ltk-prefer-explicit-communication
+      - writing/ltk-rewrite-ai-text

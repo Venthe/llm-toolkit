@@ -1,38 +1,25 @@
 profiles:
   default:
-    agents:
-      - key: default
-        soul: agents/main.md
-        skills:
-          - agent-engineering/ltk-session-retrospective
-          - agent-engineering/ltk-skill-writing
-          - infrastructure/ltk-cloud-native-architecture
-          - infrastructure/ltk-container-workflow
-          - software-engineering/ltk-draw-diagram
-          - software-engineering/ltk-git-bare-worktrees
-          - software-engineering/ltk-git-version-control
-          - software-engineering/ltk-implement
-          - software-engineering/ltk-rewrite-commit-chain
-          - software-engineering/ltk-software-debugging
-          - software-engineering/ltk-software-development
-          - software-engineering/ltk-software-testing
-          - software-engineering/ltk-use-domain-language
-          - software-engineering/ltk-write-adr
-          - software-engineering/ltk-write-commit-message
-          - software-engineering/ltk-write-pull-request
-          - software-engineering/ltk-write-ticket
-          - tabletop/ltk-craft-character
-          - tabletop/ltk-craft-villain
-          - tabletop/ltk-worldbuild
-          - writing/ltk-prefer-explicit-communication
-          - writing/ltk-rewrite-ai-text
-        mcp: []
+    soul: agents/main.md
+    skills:
+      - agent-engineering/ltk-session-retrospective
+      - software-engineering/ltk-git-version-control
+      - software-engineering/ltk-software-debugging
+      - software-engineering/ltk-software-development
+      - software-engineering/ltk-software-testing
+      - software-engineering/ltk-write-commit-message
   storywriter:
-    agents:
-      - key: storywriter
-        soul: agents/storywriter.md
-        skills:
-          - tabletop/ltk-craft-character
-          - tabletop/ltk-craft-villain
-          - tabletop/ltk-worldbuild
-        mcp: []
+    soul: agents/storywriter.md
+    skills:
+      - tabletop/ltk-craft-character
+      - tabletop/ltk-craft-villain
+      - tabletop/ltk-worldbuild
+    mcp: []
+  software-engineer:
+    skills:
+      - software-engineering/ltk-software-development
+      - software-engineering/ltk-software-testing
+      - software-engineering/ltk-software-debugging
+      - software-engineering/ltk-write-commit-message
+      - software-engineering/ltk-write-pull-request
+      - software-engineering/ltk-write-ticket

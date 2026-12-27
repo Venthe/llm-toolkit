@@ -50,7 +50,8 @@ files and implementation.
 
 ## Profiles and authorization
 
-Profiles list the MCP servers desired by an agent entry. This is declarative
+A profile's optional `mcp` list names the MCP servers desired by that agent;
+omitting it or using an empty list means no MCP servers. This is declarative
 composition, not necessarily per-agent authorization. Some runtimes configure
 MCP servers at workspace or session scope and share them with multiple agents.
 

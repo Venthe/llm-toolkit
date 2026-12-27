@@ -297,9 +297,16 @@ function validateSoul(text, label) {
     );
   if (typeof data.name !== "string" || !data.name.trim())
     throw new Error(`${label}: agent name must be a nonempty string`);
-  if (typeof data.description !== "string" || !data.description.trim())
-    throw new Error(`${label}: agent description must be a nonempty string`);
-  return { name: data.name, description: data.description };
+  if (
+    data.description !== undefined &&
+    data.description !== null &&
+    typeof data.description !== "string"
+  )
+    throw new Error(`${label}: agent description must be a string when present`);
+  return {
+    name: data.name,
+    description: typeof data.description === "string" ? data.description : "",
+  };
 }
 
 function emptyManifest() {
@@ -346,27 +353,30 @@ async function loadManifest(manifestPath) {
   return normalizeManifest(data, manifestPath);
 }
 
-function validateProfileEntry(entry, label) {
+function validateProfileEntry(profileName, entry, label) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(profileName))
+    throw new Error(`Invalid profile name: ${profileName}`);
   if (!isObject(entry)) throw new Error(`${label}: expected a mapping`);
-  const allowed = new Set(["key", "soul", "skills", "mcp"]);
+  const allowed = new Set(["soul", "skills", "mcp"]);
   const extra = Object.keys(entry).filter((key) => !allowed.has(key));
   if (extra.length)
     throw new Error(`${label}: unsupported fields: ${extra.join(", ")}`);
-  for (const field of ["key", "soul", "skills", "mcp"]) {
-    if (!Object.hasOwn(entry, field))
-      throw new Error(`${label}: missing required field: ${field}`);
-  }
-  if (typeof entry.key !== "string" || !entry.key.trim())
-    throw new Error(`${label}: key must be a nonempty string`);
-  if (typeof entry.soul !== "string" || !entry.soul.trim())
-    throw new Error(`${label}: soul must be a nonempty string`);
+  if (
+    entry.soul !== undefined &&
+    (typeof entry.soul !== "string" || !entry.soul.trim())
+  )
+    throw new Error(`${label}: soul must be a nonempty string when present`);
+  const normalized = { soul: entry.soul?.trim(), skills: [], mcp: [] };
   for (const field of ["skills", "mcp"]) {
+    if (entry[field] === undefined) continue;
     if (
       !Array.isArray(entry[field]) ||
       !entry[field].every((value) => typeof value === "string" && value.trim())
     )
       throw new Error(`${label}: ${field} must be a list of nonempty strings`);
+    normalized[field] = entry[field];
   }
+  return normalized;
 }
 
 async function loadProfiles(source) {
@@ -379,28 +389,33 @@ async function loadProfiles(source) {
   return data.profiles;
 }
 
-async function resolveProfile(source, profileName, agentKey) {
+function parseProfileNames(profile) {
+  const raw = Array.isArray(profile) ? profile : profile === undefined ? [] : [profile];
+  return raw
+    .flatMap((name) => String(name).split(","))
+    .map((name) => name.trim())
+    .filter(Boolean);
+}
+
+async function resolveProfiles(source, profile) {
+  const names = parseProfileNames(profile);
+  if (!names.length) throw new Error("Specify --profile for install or update");
   const profiles = await loadProfiles(source);
-  const profile = profiles[profileName];
-  if (!isObject(profile))
-    throw new Error(`Unknown profile: ${profileName}`);
-  if (!Array.isArray(profile.agents) || profile.agents.length === 0)
-    throw new Error(`Profile has no agents: ${profileName}`);
-  const entries = profile.agents;
-  const keys = new Set();
-  entries.forEach((entry, index) => {
-    validateProfileEntry(entry, `profiles.yaml:${profileName}.agents[${index}]`);
-    if (keys.has(entry.key))
-      throw new Error(`Duplicate agent key in profile ${profileName}: ${entry.key}`);
-    keys.add(entry.key);
-  });
-  if (agentKey !== undefined) {
-    const selected = entries.filter((entry) => entry.key === agentKey);
-    if (selected.length !== 1)
-      throw new Error(`Unknown agent key in profile ${profileName}: ${agentKey}`);
-    return selected;
+  const selected = [];
+  const seen = new Set();
+  for (const name of names) {
+    if (seen.has(name)) throw new Error(`Duplicate profile: ${name}`);
+    seen.add(name);
+    if (!Object.hasOwn(profiles, name))
+      throw new Error(`Unknown profile: ${name}`);
+    const entry = validateProfileEntry(
+      name,
+      profiles[name],
+      `profiles.yaml:${name}`,
+    );
+    selected.push({ key: name, ...entry });
   }
-  return entries;
+  return selected;
 }
 
 async function discoverSourceSkills(source) {
@@ -511,7 +526,6 @@ export async function manage(
   project,
   {
     profile,
-    agent,
     mode = "agent",
     runtime = "agents",
     dryRun = false,
@@ -616,8 +630,7 @@ export async function manage(
     return { count: actions.length, actions, warnings, dryRun };
   }
 
-  if (!profile) throw new Error("Specify --profile for install or update");
-  const entries = await resolveProfile(source, profile, agent);
+  const entries = await resolveProfiles(source, profile);
   if (mode === "default" && entries.length !== 1)
     throw new Error("Default deployment requires exactly one selected agent");
 
@@ -626,19 +639,37 @@ export async function manage(
   const selectedMcp = new Map();
   const selectedAgents = [];
   for (const entry of entries) {
-    const soulPath = path.resolve(source, entry.soul);
-    if (!inside(source, soulPath))
-      throw new Error(`Soul path escapes source: ${entry.soul}`);
-    const soulInfo = await stat(soulPath);
-    if (!soulInfo?.isFile())
-      throw new Error(`Missing agent soul: ${soulPath}`);
-    await rejectLinks(path.dirname(soulPath));
-    await validateTree(soulPath);
-    const soulText = await fs.readFile(soulPath, "utf8");
-    validateSoul(soulText, soulPath);
+    let soulPath = null;
+    let soulText;
+    let soulReference = entry.soul ?? "";
+    if (entry.soul) {
+      soulPath = path.resolve(source, entry.soul);
+    } else {
+      const inferred = path.resolve(source, "agents", `${entry.key}.md`);
+      if (inside(source, inferred) && (await stat(inferred))?.isFile())
+        soulPath = inferred;
+    }
+    if (soulPath) {
+      if (!inside(source, soulPath))
+        throw new Error(`Soul path escapes source: ${entry.soul}`);
+      const soulInfo = await stat(soulPath);
+      if (!soulInfo?.isFile())
+        throw new Error(`Missing agent soul: ${soulPath}`);
+      await rejectLinks(path.dirname(soulPath));
+      await validateTree(soulPath);
+      soulText = await fs.readFile(soulPath, "utf8");
+      validateSoul(soulText, soulPath);
+      if (!entry.soul)
+        soulReference = path
+          .relative(source, soulPath)
+          .split(path.sep)
+          .join("/");
+    } else {
+      soulText = `---\nname: ${entry.key}\ndescription: ""\n---\n`;
+    }
     selectedAgents.push({
       key: entry.key,
-      soul: entry.soul,
+      soul: soulReference,
       soulPath,
       soulText,
       mode,
@@ -816,8 +847,7 @@ export async function main() {
   const { values, positionals } = parseArgs({
     options: {
       target: { type: "string" },
-      profile: { type: "string" },
-      agent: { type: "string" },
+      profile: { type: "string", multiple: true },
       mode: { type: "string" },
       runtime: { type: "string" },
       "dry-run": { type: "boolean", default: false },
@@ -830,7 +860,7 @@ export async function main() {
   });
   if (values.help) {
     console.log(
-      "Usage: llm-toolkit <install|update|remove> [--profile <name>] [--agent <key>] [--mode <agent|default>] [--runtime <name>] [--target <project>|--global] [--dry-run] [--copy]",
+      "Usage: llm-toolkit <install|update|remove> [--profile <name>[,<name>...]] [--mode <agent|default>] [--runtime <name>] [--target <project>|--global] [--dry-run] [--copy]",
     );
     return;
   }
@@ -846,7 +876,6 @@ export async function main() {
     : path.resolve(values.target ?? process.cwd());
   const result = await manage(positionals[0], source, project, {
     profile: values.profile,
-    agent: values.agent,
     mode: values.mode ?? "agent",
     runtime: values.runtime ?? "agents",
     dryRun: values["dry-run"],

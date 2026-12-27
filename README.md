@@ -48,8 +48,8 @@ of the installed skill identifier.
 ## Agents: identity, not configuration
 
 Agents are flat Markdown files directly under `agents/`. Each contains YAML
-frontmatter with only `name` and `description`, followed by its identity and
-behavioural instructions.
+frontmatter with `name` and optional `description`, followed by its identity
+and behavioural instructions.
 
 ```text
 agents/
@@ -63,7 +63,8 @@ expected standards of work.
 
 It does not declare models, tool permissions, skill dependencies, MCP servers,
 or runtime-specific configuration. Those concerns belong to profiles and
-deployment adapters. See [`agents/README.md`](agents/README.md). Supporting
+deployment adapters. Frontmatter `description` is optional and may be blank.
+See [`agents/README.md`](agents/README.md). Supporting
 design records, such as `docs/storywriter/`, remain documentation and are not
 part of agent souls or runtime deployment.
 
@@ -110,23 +111,24 @@ Third-party implementations should generally be referenced and pinned rather
 than vendored. Credentials are never stored in the repository. See
 [`mcp/README.md`](mcp/README.md).
 
-## Profiles: explicit agent-centric composition
+## Profiles: agent compositions
 
-Profiles define the desired composition. Every agent entry explicitly maps:
+Each key under `profiles` is an installable agent name. Profile fields are
+optional:
 
-- `key`: the identifier used to select and deploy this agent entry;
-- `soul`: the path to its canonical Markdown definition;
-- `skills`: category-relative skill paths;
-- `mcp`: the MCP servers desired by that agent entry.
+- `soul`: the path to its canonical Markdown definition. When omitted, the
+  installer checks `agents/<profile>.md` and otherwise infers a blank agent
+  identity with the profile name and an empty description.
+- `skills`: category-relative skill paths. Omitted means an empty list.
+- `mcp`: the MCP servers desired by that agent. Omitted means an empty list.
 
-The `key` must never be used to infer the soul filename or path. The same soul
-can be referenced by different keys or profiles with different skill and MCP
-compositions.
-
-See [`profiles.yaml`](profiles.yaml) for the active composition and
+Profiles are selected by name on the command line with `--profile`; repeat the
+option or comma-separate names to install multiple profiles together in
+`agent` mode. Agent frontmatter `description` is also optional and may be
+blank. See [`profiles.yaml`](profiles.yaml) for the active compositions and
 [`profiles.example.yaml`](profiles.example.yaml) for an illustrative schema.
-The example is not an executable configuration until the referenced agents,
-skills, and MCP definitions exist.
+The example is not an executable configuration until the referenced skills
+and MCP definitions exist.
 
 ### Deployment modes
 
@@ -153,7 +155,7 @@ The intended deployment strategy is:
 
 | Component | Strategy |
 |---|---|
-| Agents | Generate runtime-specific files from the explicitly referenced soul. |
+| Agents | Generate runtime-specific files from the profile soul or inferred blank identity. |
 | Skills | Symlink individual skill directories. |
 | MCP | Generate or merge runtime-specific server configuration. |
 
@@ -172,9 +174,10 @@ npx --yes --package . llm-toolkit remove --target /path/to/project
 
 The installer writes workspace-local installation state under
 `<project>/.agents/` by default. Use `--global` instead of `--target` to target
-the home directory. Other options include `--agent <key>` to select one entry,
-`--runtime <name>` (currently `agents`), `--dry-run`, and `--copy` to copy
-managed skills instead of linking them. For a direct local run, use
+the home directory. Other options include repeated or comma-separated
+`--profile` names, `--runtime <name>` (currently `agents`), `--dry-run`, and
+`--copy` to copy managed skills instead of linking them. For a direct local
+run, use
 `node install.js install --profile default --mode default --target /path/to/project`.
 
 Installed resources are placed under the target's `.agents/` directory:
@@ -182,7 +185,7 @@ Installed resources are placed under the target's `.agents/` directory:
 ```text
 .agents/
 ├── skills/<skill-name>          # Linked or copied skill directories
-├── agents/<key>.md              # Generated agent files
+├── agents/<profile>.md          # Generated agent files
 ├── mcp.json                     # Merged MCP server configuration
 └── llm-toolkit/
     ├── manifest.json            # Toolkit ownership and safe uninstall state
@@ -205,11 +208,11 @@ Some runtimes can preload or restrict skills per agent; others expose skills at
 workspace level. If per-agent skill isolation is unavailable, the installer may
 need to install the union of profile skills and must report that limitation.
 
-Likewise, an agent's MCP list expresses desired server availability. It does
-not establish per-agent authorization when the runtime shares MCP connections
-at workspace or session level. Enforce sensitive permissions at the host,
-connector, or MCP server boundary where supported. Do not claim isolation that
-the runtime cannot provide.
+Likewise, a profile's optional MCP list expresses desired server availability.
+It does not establish per-agent authorization when the runtime shares MCP
+connections at workspace or session level. Enforce sensitive permissions at the
+host, connector, or MCP server boundary where supported. Do not claim isolation
+that the runtime cannot provide.
 
 ## Quality, evaluation, and provenance
 

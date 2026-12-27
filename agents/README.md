@@ -12,7 +12,8 @@ agents/
 
 ## File format
 
-Each file uses YAML frontmatter containing exactly `name` and `description`:
+Each file uses YAML frontmatter containing `name` and optionally
+`description`. Missing descriptions are treated as blank:
 
 ```yaml
 ---
@@ -49,11 +50,10 @@ the identity being described.
 - MCP configuration.
 - Runtime-specific frontmatter or generated configuration.
 
-Profiles explicitly map a deployment `key` to a `soul` path. Never infer the
-path
-from the key or filename. The frontmatter `name` identifies the canonical soul;
-the
-profile `key` identifies a deployed entry and may differ.
+Profiles are agent entries keyed by profile name and may specify a `soul`
+path. When `soul` is omitted, the installer checks `agents/<profile>.md` and
+otherwise infers a blank agent identity. The frontmatter `name` identifies the
+canonical soul; the profile name identifies a deployed agent and may differ.
 
 The installer may render the same soul as a delegated agent or as the default
 workspace identity. Runtime-specific formats belong in adapters or generated

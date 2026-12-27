@@ -61,9 +61,11 @@ domains without a concrete need.
 - Keep MCP definitions under `mcp/<server>/`.
 - Keep component definitions independent of profiles and runtime-specific
   deployment details.
-- Do not infer agent soul paths from profile keys. Every profile entry must
-  explicitly define `key`, `soul`, and `skills`; `mcp` may be an explicit empty
-  or populated list.
+- Profiles are agent entries keyed by profile name. Each profile may define
+  `soul`, `skills`, and `mcp`; omitted `skills` or `mcp` default to empty
+  lists.
+- When a profile omits `soul`, check `agents/<profile>.md` and otherwise infer
+  a blank agent identity with the profile name and empty description.
 - Do not put model selection, tool permissions, skill dependencies, or MCP
   configuration in agent souls.
 
@@ -79,8 +81,9 @@ domains without a concrete need.
 - Skill names must be unique within this repository. Before deployment, detect
   collisions against all skills visible at the destination runtime; never
   silently shadow or overwrite another skill.
-- Agent frontmatter contains only `name` and `description`. The profile `key`
-  is a deployment identifier and is not inferred from the soul filename.
+- Agent frontmatter contains only `name` and optional `description`. The
+  profile name identifies a deployed agent and may differ from the soul
+  filename.
 - MCP `server.yaml` is a toolkit-specific manifest, not an MCP standard.
 
 ## Quality and evaluation
@@ -122,9 +125,9 @@ domains without a concrete need.
   runtime only supports workspace-level skill discovery, the installer may need
   to expose the union of skills; report this limitation rather than claiming
   per-agent isolation.
-- An agent's `mcp` list expresses desired server availability. It does not
-  imply per-agent authorization when the runtime shares MCP connections at
-  workspace or session level.
+- A profile's optional `mcp` list expresses desired server availability. It
+  does not imply per-agent authorization when the runtime shares MCP
+  connections at workspace or session level.
 - Runtime adapters must preserve user configuration, validate references,
   report unsupported capabilities, and avoid silently weakening isolation.
 - Never overwrite existing project instruction files (including `AGENTS.md`,

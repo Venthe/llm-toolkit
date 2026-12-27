@@ -9,32 +9,22 @@ import { manage } from "../install.js";
 
 const profiles = `profiles:
   default:
-    agents:
-      - key: reviewer
-        soul: agents/identity.md
-        skills:
-          - engineering/example
-        mcp:
-          - example
+    soul: agents/identity.md
+    skills:
+      - engineering/example
+    mcp:
+      - example
   research:
-    agents:
-      - key: researcher
-        soul: agents/identity.md
-        skills:
-          - infrastructure/second
-        mcp: []
-  multi:
-    agents:
-      - key: first
-        soul: agents/identity.md
-        skills:
-          - engineering/example
-        mcp: []
-      - key: second
-        soul: agents/identity.md
-        skills:
-          - infrastructure/second
-        mcp: []
+    soul: agents/identity.md
+    skills:
+      - infrastructure/second
+  no-description:
+    soul: agents/no-description.md
+    skills:
+      - infrastructure/second
+  skills-only:
+    skills:
+      - engineering/example
 `;
 
 async function fixture(t) {
@@ -54,6 +44,10 @@ async function fixture(t) {
   await fs.writeFile(
     path.join(source, "agents/identity.md"),
     "---\nname: reviewer\ndescription: Reviews example work.\n---\n\n# Reviewer\n",
+  );
+  await fs.writeFile(
+    path.join(source, "agents/no-description.md"),
+    "---\nname: no-description\n---\n\n# No description\n",
   );
   await fs.writeFile(
     path.join(source, "skills/engineering/example/SKILL.md"),
@@ -139,7 +133,7 @@ test("install deploys a profile with linked skills, agent, MCP config, and manif
     code: "ENOENT",
   });
 
-  const agent = path.join(installed, "agents/reviewer.md");
+  const agent = path.join(installed, "agents/default.md");
   assert.match(await fs.readFile(agent, "utf8"), /^---\nname: reviewer/m);
   assert.equal(
     await fs.readFile(path.join(installed, "llm-toolkit/LICENSE"), "utf8"),
@@ -162,7 +156,7 @@ test("install deploys a profile with linked skills, agent, MCP config, and manif
     ),
   );
   assert.deepEqual(manifest.skills, ["example"]);
-  assert.deepEqual(manifest.agents.reviewer, {
+  assert.deepEqual(manifest.agents.default, {
     mode: "agent",
     soul: "agents/identity.md",
   });
@@ -227,29 +221,26 @@ test("default mode preserves project instructions and requires one agent", async
   const manifest = JSON.parse(
     await fs.readFile(path.join(installed, "llm-toolkit/manifest.json"), "utf8"),
   );
-  assert.equal(manifest.agents.reviewer.mode, "default");
+  assert.equal(manifest.agents.default.mode, "default");
 
   const other = await fixture(t);
   await assert.rejects(
     manage("install", other.source, other.target, {
-      profile: "multi",
+      profile: ["default", "research"],
       mode: "default",
     }),
     /exactly one/i,
   );
   await manage("install", other.source, other.target, {
-    profile: "multi",
-    agent: "first",
-    mode: "default",
+    profile: ["default", "research"],
+    mode: "agent",
   });
-  assert.equal(
-    (await fs.stat(path.join(other.installed, "agents/first.md"))).isFile(),
-    true,
-  );
-  await assert.rejects(
-    fs.stat(path.join(other.installed, "agents/second.md")),
-    { code: "ENOENT" },
-  );
+  for (const key of ["default", "research"]) {
+    assert.equal(
+      (await fs.stat(path.join(other.installed, `agents/${key}.md`))).isFile(),
+      true,
+    );
+  }
 });
 
 test("destination collisions fail before writing any managed resource", async (t) => {
@@ -276,7 +267,7 @@ test("destination collisions fail before writing any managed resource", async (t
   const agentCase = await fixture(t);
   await fs.mkdir(path.join(agentCase.installed, "agents"), { recursive: true });
   await fs.writeFile(
-    path.join(agentCase.installed, "agents/reviewer.md"),
+    path.join(agentCase.installed, "agents/default.md"),
     "user agent",
   );
   await assert.rejects(
@@ -285,7 +276,7 @@ test("destination collisions fail before writing any managed resource", async (t
   );
   assert.equal(
     await fs.readFile(
-      path.join(agentCase.installed, "agents/reviewer.md"),
+      path.join(agentCase.installed, "agents/default.md"),
       "utf8",
     ),
     "user agent",
@@ -303,17 +294,17 @@ test("destination collisions fail before writing any managed resource", async (t
   assert.equal(await fs.readFile(mcpPath, "utf8"), userConfig);
 });
 
-test("profile validation rejects explicit-field errors and invalid souls", async (t) => {
-  const missingSoul = await fixture(t);
+test("profile validation rejects legacy shapes and invalid souls", async (t) => {
+  const legacy = await fixture(t);
   await fs.writeFile(
-    path.join(missingSoul.source, "profiles.yaml"),
-    "profiles:\n  default:\n    agents:\n      - key: reviewer\n        skills: []\n        mcp: []\n",
+    path.join(legacy.source, "profiles.yaml"),
+    "profiles:\n  default:\n    agents:\n      - soul: agents/identity.md\n",
   );
   await assert.rejects(
-    manage("install", missingSoul.source, missingSoul.target, {
+    manage("install", legacy.source, legacy.target, {
       profile: "default",
     }),
-    /missing required field: soul/i,
+    /unsupported fields: agents/i,
   );
 
   const extraSoulField = await fixture(t);
@@ -331,7 +322,7 @@ test("profile validation rejects explicit-field errors and invalid souls", async
   const unknownSkill = await fixture(t);
   await fs.writeFile(
     path.join(unknownSkill.source, "profiles.yaml"),
-    "profiles:\n  default:\n    agents:\n      - key: reviewer\n        soul: agents/identity.md\n        skills:\n          - missing/skill\n        mcp: []\n",
+    "profiles:\n  default:\n    soul: agents/identity.md\n    skills:\n      - missing/skill\n",
   );
   await assert.rejects(
     manage("install", unknownSkill.source, unknownSkill.target, {
@@ -339,6 +330,35 @@ test("profile validation rejects explicit-field errors and invalid souls", async
     }),
     /unknown skill reference/i,
   );
+});
+
+test("optional soul, description, and MCP fields infer blanks", async (t) => {
+  const { source, target, installed } = await fixture(t);
+  await manage("install", source, target, { profile: "no-description" });
+  assert.equal(
+    await fs.readFile(
+      path.join(installed, "agents/no-description.md"),
+      "utf8",
+    ),
+    "---\nname: no-description\n---\n\n# No description\n",
+  );
+
+  await manage("install", source, target, { profile: "skills-only" });
+  assert.equal(
+    await fs.readFile(path.join(installed, "agents/skills-only.md"), "utf8"),
+    '---\nname: skills-only\ndescription: ""\n---\n',
+  );
+  const manifest = JSON.parse(
+    await fs.readFile(
+      path.join(installed, "llm-toolkit/manifest.json"),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(manifest.agents["skills-only"], {
+    mode: "agent",
+    soul: "",
+  });
+  assert.equal(manifest.mcp.includes("example"), false);
 });
 
 test("remove deletes only managed resources and preserves user configuration", async (t) => {
@@ -367,7 +387,7 @@ test("remove deletes only managed resources and preserves user configuration", a
   await assert.rejects(fs.stat(path.join(installed, "skills/example")), {
     code: "ENOENT",
   });
-  await assert.rejects(fs.stat(path.join(installed, "agents/reviewer.md")), {
+  await assert.rejects(fs.stat(path.join(installed, "agents/default.md")), {
     code: "ENOENT",
   });
   await assert.rejects(
