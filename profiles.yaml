@@ -21,7 +21,18 @@ profiles:
           - software-engineering/ltk-write-commit-message
           - software-engineering/ltk-write-pull-request
           - software-engineering/ltk-write-ticket
+          - tabletop/ltk-craft-character
+          - tabletop/ltk-craft-villain
+          - tabletop/ltk-worldbuild
           - writing/ltk-prefer-explicit-communication
           - writing/ltk-rewrite-ai-text
-          - writing/ltk-storywriter
+        mcp: []
+  storywriter:
+    agents:
+      - key: storywriter
+        soul: agents/storywriter.md
+        skills:
+          - tabletop/ltk-craft-character
+          - tabletop/ltk-craft-villain
+          - tabletop/ltk-worldbuild
         mcp: []
