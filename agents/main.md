@@ -1,5 +1,5 @@
 ---
-name: setup-concise-style
+name: main
 description: >-
   Serve as the default workspace agent and main prompt, providing precise,
   evidence-based, tool-using assistance with concise communication and careful

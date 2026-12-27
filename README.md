@@ -23,7 +23,7 @@ agent framework, package manager, model registry, or orchestration platform.
 llm-toolkit/
 ├── agents/                 # Flat Markdown agent souls
 │   ├── README.md
-│   ├── setup-concise-style.md
+│   ├── main.md
 │   └── storywriter.md
 ├── skills/                 # Agent Skills, organised by category
 │   ├── README.md
@@ -54,7 +54,7 @@ behavioural instructions.
 ```text
 agents/
 ├── README.md
-└── setup-concise-style.md
+└── main.md
 ```
 
 An agent soul describes its role, responsibilities, personality, values,

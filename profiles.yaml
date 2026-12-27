@@ -2,7 +2,7 @@ profiles:
   default:
     agents:
       - key: default
-        soul: agents/setup-concise-style.md
+        soul: agents/main.md
         skills:
           - agent-engineering/ltk-session-retrospective
           - agent-engineering/ltk-skill-writing
