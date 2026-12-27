@@ -1,11 +1,13 @@
 # Validator contract
 
-The validator accepts one skill folder or a collection of immediate skill
-subdirectories. It reads UTF-8, parses YAML with PyYAML's safe loader, rejects
-duplicate keys and unsupported metadata fields, and validates names, field
-types, and documented length limits. It reports an error for missing or empty
-skill instructions. More than 500 entrypoint lines produces a warning, not a
-format error. The length guidance is not a target.
+The validator accepts one skill folder or a collection of skill directories,
+either immediate or grouped one level under category directories. It reads
+UTF-8, parses YAML with PyYAML's safe loader, rejects duplicate keys and
+unsupported metadata fields, validates names, field types, and documented
+length limits, and reports duplicate skill names across categories. It reports
+an error for missing or empty skill instructions. More than 500 entrypoint
+lines produces a warning, not a format error. The length guidance is not a
+target.
 
 It checks relative file targets in ordinary inline Markdown links and reference
 definitions, outside fenced code blocks. Use angle brackets around link paths

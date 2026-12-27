@@ -124,7 +124,21 @@ def discover_skills(target):
     folders = sorted(path for path in target.iterdir() if path.is_dir() and not path.name.startswith("."))
     if not folders:
         raise ValueError(f"No skill directories found in {target}")
-    return folders
+    skills = []
+    for folder in folders:
+        if (folder / "SKILL.md").is_file():
+            skills.append(folder)
+            continue
+        children = sorted(
+            path
+            for path in folder.iterdir()
+            if path.is_dir() and not path.name.startswith(".")
+        )
+        if any((child / "SKILL.md").is_file() for child in children):
+            skills.extend(children)
+        else:
+            skills.append(folder)
+    return skills
 
 
 def validate(target, docs=()):
@@ -156,7 +170,15 @@ def validate(target, docs=()):
             elif linked.is_file() and linked.suffix.lower() == ".md":
                 inspect_markdown(linked)
 
+    seen_names = {}
     for skill in skills:
+        if skill.name in seen_names:
+            errors.append(
+                f"{skill}: duplicate skill name '{skill.name}' "
+                f"(also used by {seen_names[skill.name]})"
+            )
+        else:
+            seen_names[skill.name] = skill
         entrypoint = skill / "SKILL.md"
         if not entrypoint.is_file():
             errors.append(f"{skill}: missing SKILL.md")

@@ -15,9 +15,15 @@ class SkillValidationTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
 
-    def skill(self, name="example", frontmatter=None, body="# Example\n\nDo the requested task.\n"):
-        path = self.root / name
-        path.mkdir(exist_ok=True)
+    def skill(
+        self,
+        name="example",
+        frontmatter=None,
+        body="# Example\n\nDo the requested task.\n",
+        category=None,
+    ):
+        path = self.root / name if category is None else self.root / category / name
+        path.mkdir(parents=True, exist_ok=True)
         metadata = frontmatter if frontmatter is not None else f"name: {name}\ndescription: Perform an example task."
         (path / "SKILL.md").write_text(f"---\n{metadata}\n---\n\n{body}", encoding="utf-8")
         return path
@@ -66,6 +72,24 @@ class SkillValidationTests(unittest.TestCase):
         self.skill("first", body="[Second](../second/SKILL.md)")
         self.skill("second", body="[First](../first/SKILL.md)")
         self.assertEqual(validate(self.root), ([], [], 2))
+
+    def test_categorized_collection_and_cross_category_link(self):
+        self.skill("first", category="alpha", body="[Second](../../beta/second/SKILL.md)")
+        self.skill("second", category="beta", body="[First](../../alpha/first/SKILL.md)")
+        self.assertEqual(validate(self.root), ([], [], 2))
+
+    def test_duplicate_skill_names_across_categories_fail(self):
+        self.skill("example", category="alpha")
+        self.skill("example", category="beta")
+        errors, _, count = validate(self.root)
+        self.assertEqual(count, 2)
+        self.assertTrue(any("duplicate skill name" in error for error in errors))
+
+    def test_incomplete_skill_in_category_fails(self):
+        self.skill("valid", category="alpha")
+        incomplete = self.root / "alpha" / "incomplete"
+        incomplete.mkdir()
+        self.assertTrue(any("missing SKILL.md" in error for error in validate(self.root)[0]))
 
     def test_fenced_links_are_examples(self):
         path = self.skill(body="Example:\n```markdown\n[Missing](absent.md)\n```\n\nDo the task.")
