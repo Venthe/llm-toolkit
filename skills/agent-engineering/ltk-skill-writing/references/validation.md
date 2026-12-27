@@ -39,11 +39,12 @@ From the repository root, check skills and repository documentation:
 python skills/agent-engineering/ltk-skill-writing/scripts/validate_skills.py skills --docs README.md AGENTS.md
 ```
 
-To check a single skill, replace `../..` with its directory. Linked companion
-Markdown is inspected too; the reported skill count covers the supplied
-directory or collection. A link to a directory checks its existence, not whether
-its contents are valid skills. Browse the tree for discovery and pass the skill
-collection itself for validation; no README inventory is required.
+To check a single skill, replace the `skills` collection argument with its
+directory. Linked companion Markdown is inspected too; the reported skill count
+covers the supplied directory or collection. A link to a directory checks its
+existence, not whether its contents are valid skills. Browse the tree for
+discovery and pass the skill collection itself for validation; no README
+inventory is required.
 
 This is a structural check and a repository convention check, not a complete
 implementation of every Markdown extension or a measure of skill quality.

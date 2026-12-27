@@ -1,6 +1,7 @@
 # Agents
 
-Agents are canonical identity definitions (souls), not runtime configurations. Keep them as flat Markdown files directly under this directory.
+Agents are canonical identity definitions (souls), not runtime configurations.
+Keep them as flat Markdown files directly under this directory.
 
 ```text
 agents/
@@ -28,7 +29,8 @@ Describe the agent's role, responsibilities, values, priorities, personality, an
 Describe how it handles uncertainty, disagreement, boundaries, and expected standards of work.
 ```
 
-The headings above are illustrative, not mandatory. Structure the body around the identity being described.
+The headings above are illustrative, not mandatory. Structure the body around
+the identity being described.
 
 ## What belongs here
 
@@ -47,6 +49,12 @@ The headings above are illustrative, not mandatory. Structure the body around th
 - MCP configuration.
 - Runtime-specific frontmatter or generated configuration.
 
-Profiles explicitly map a deployment `key` to a `soul` path. Never infer the path from the key or filename. The frontmatter `name` identifies the canonical soul; the profile `key` identifies a deployed entry and may differ.
+Profiles explicitly map a deployment `key` to a `soul` path. Never infer the
+path
+from the key or filename. The frontmatter `name` identifies the canonical soul;
+the
+profile `key` identifies a deployed entry and may differ.
 
-The installer may render the same soul as a delegated agent or as the default workspace identity. Runtime-specific formats belong in adapters or generated output, not in this source directory.
+The installer may render the same soul as a delegated agent or as the default
+workspace identity. Runtime-specific formats belong in adapters or generated
+output, not in this source directory.

@@ -40,10 +40,103 @@
 - Do not commit, amend, push, publish, or deploy unless requested.
 - Do not expose credentials or private data in diagnostics or reports.
 
+## Repository boundaries
+
+The repository is a personal, runtime-independent LLM toolkit. Preserve its
+three component domains:
+
+- `agents/`: canonical agent identities (souls).
+- `skills/`: reusable instructions and workflows following the Agent Skills
+  format.
+- `mcp/`: MCP server definitions and provisioning metadata.
+
+`profiles.yaml` composes these components. The installer deploys a selected
+composition to a target runtime. Do not introduce additional top-level component
+domains without a concrete need.
+
+## Canonical sources
+
+- Keep agent souls as flat Markdown files in `agents/`.
+- Keep skills at `skills/<category>/<skill-name>/SKILL.md`.
+- Keep MCP definitions under `mcp/<server>/`.
+- Keep component definitions independent of profiles and runtime-specific
+  deployment details.
+- Do not infer agent soul paths from profile keys. Every profile entry must
+  explicitly define `key`, `soul`, and `skills`; `mcp` may be an explicit empty
+  or populated list.
+- Do not put model selection, tool permissions, skill dependencies, or MCP
+  configuration in agent souls.
+
+## Standards and naming
+
+- Follow the current
+  [Agent Skills specification](https://agentskills.io/specification)
+  for skill structure and frontmatter.
+- First-party and locally adapted skill directory names and `SKILL.md` names
+  must use the `ltk-` prefix and match exactly.
+- Preserve upstream names for imported third-party skills. Do not rename them
+  automatically.
+- Skill names must be unique within this repository. Before deployment, detect
+  collisions against all skills visible at the destination runtime; never
+  silently shadow or overwrite another skill.
+- Agent frontmatter contains only `name` and `description`. The profile `key`
+  is a deployment identifier and is not inferred from the soul filename.
+- MCP `server.yaml` is a toolkit-specific manifest, not an MCP standard.
+
+## Quality and evaluation
+
+- Prefer skills that describe actionable, reusable workflows over broad
+  collections of background information.
+- Make activation conditions clear in skill descriptions. Include decision
+  points, constraints, and verification steps where relevant.
+- Keep skill instructions focused. Put substantial reference material and
+  reusable scripts in supporting files and load them only when needed.
+- Add positive and negative activation tests for important skills. Evaluate
+  whether the skill triggers when appropriate, stays inactive when irrelevant,
+  and produces the intended result.
+- Add representative behavioural scenarios for important agents. Check role
+  adherence, boundaries, uncertainty handling, and conflicts with other
+  instructions.
+- Treat evaluation directories and files as toolkit conventions, not part of
+  the Agent Skills standard.
+
+## Supply-chain and security
+
+- Treat third-party skills, scripts, MCP servers, manifests, and instructions as
+  untrusted until reviewed.
+- Record provenance for imported skills: upstream source, pinned commit or
+  release, license when known, import date, and local modifications.
+- Review instructions, scripts, dependencies, and installation steps before
+  adopting or updating external components.
+- Do not execute imported scripts automatically merely because a skill was
+  installed.
+- Never commit credentials. Refer to environment variables or external
+  secret-management systems; store secret values outside the repository.
+- Apply least privilege to tools, filesystem access, network access, and MCP
+  server authorization.
+
+## Profiles and runtime adapters
+
+- Profiles describe desired compositions, not guaranteed security boundaries.
+- An agent's `skills` list expresses the skills intended for that agent. If the
+  runtime only supports workspace-level skill discovery, the installer may need
+  to expose the union of skills; report this limitation rather than claiming
+  per-agent isolation.
+- An agent's `mcp` list expresses desired server availability. It does not
+  imply per-agent authorization when the runtime shares MCP connections at
+  workspace or session level.
+- Runtime adapters must preserve user configuration, validate references,
+  report unsupported capabilities, and avoid silently weakening isolation.
+- Never overwrite existing project instruction files (including `AGENTS.md`,
+  `CLAUDE.md`, or equivalent) when deploying a default agent. Use a
+  runtime-supported merge/include mechanism or a clearly owned generated file;
+  otherwise report a conflict.
+
 ## Maintain this toolkit
 
 - Keep reusable skills in `skills/<category>/<skill-name>/SKILL.md`. Use the
-  [skill-writing skill](skills/agent-engineering/ltk-skill-writing/SKILL.md) when changing them.
+  [skill-writing skill](skills/agent-engineering/ltk-skill-writing/SKILL.md)
+  when changing them.
 - Keep entrypoints focused on selection, core workflow, constraints, and output.
   Put conditional detail in `references/`, executable helpers in `scripts/`, and
   output templates in `assets/`. Link resources with explicit load conditions.
@@ -56,3 +149,10 @@
   what failed or remains unverified, and any residual limitations.
 - Keep skill discovery in the directory layout and entrypoint descriptions. Do
   not maintain a README catalog; update it only for usage or layout changes.
+
+## Changes
+
+Keep the toolkit deliberately small and opinionated. Prefer established formats
+and conventions over custom abstractions. Update the relevant README when
+changing a component's format or behaviour. Do not implement speculative
+features solely to achieve theoretical runtime parity.

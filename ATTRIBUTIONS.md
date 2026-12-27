@@ -1,6 +1,7 @@
 # Third-Party Adaptations
 
-This project includes portions of work adapted from external sources, each under its own license as noted below.
+This project includes portions of work adapted from external sources, each under
+its own license as noted below.
 
 ## Original Skills
 
@@ -34,7 +35,8 @@ See the license text below.
 
 ## External Specifications and Guidance (Reference Only)
 
-The following references are linked in documentation but are not part of this repository's licensed content. They remain under their respective licenses:
+The following references are linked in documentation but are not part of this
+repository's licensed content. They remain under their respective licenses:
 
 - [Twelve-Factor App methodology](https://12factor.net/)
 - [Kubernetes documentation](https://kubernetes.io/docs/)
@@ -42,7 +44,8 @@ The following references are linked in documentation but are not part of this re
 - [Martin Fowler articles](https://martinfowler.com/)
 - [Agent Skills best practices](https://agentskills.io/skill-creation/best-practices)
 
-These links are provided for reference only and should not be copied into this repository.
+These links are provided for reference only and should not be copied into this
+repository.
 
 ## License Text
 
