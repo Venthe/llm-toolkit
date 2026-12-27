@@ -50,9 +50,9 @@ three component domains:
   format.
 - `mcp/`: MCP server definitions and provisioning metadata.
 
-`profiles.yaml` composes these components. The installer deploys a selected
-composition to a target runtime. Do not introduce additional top-level component
-domains without a concrete need.
+`profiles.yaml` composes these components. The installer translates a selected
+composition through an explicit adapter under `installer/<runtime>/`. Do not
+introduce additional top-level component domains without a concrete need.
 
 ## Canonical sources
 
@@ -121,19 +121,22 @@ domains without a concrete need.
 ## Profiles and runtime adapters
 
 - Profiles describe desired compositions, not guaranteed security boundaries.
-- An agent's `skills` list expresses the skills intended for that agent. If the
-  runtime only supports workspace-level skill discovery, the installer may need
-  to expose the union of skills; report this limitation rather than claiming
-  per-agent isolation.
+- A profile's `skills` list expresses the skills intended for that agent. If
+  the runtime only supports workspace-level skill discovery, the installer may
+  need to expose the union of skills; report this limitation rather than
+  claiming per-agent isolation.
 - A profile's optional `mcp` list expresses desired server availability. It
   does not imply per-agent authorization when the runtime shares MCP
   connections at workspace or session level.
-- Runtime adapters must preserve user configuration, validate references,
-  report unsupported capabilities, and avoid silently weakening isolation.
-- Never overwrite existing project instruction files (including `AGENTS.md`,
-  `CLAUDE.md`, or equivalent) when deploying a default agent. Use a
-  runtime-supported merge/include mechanism or a clearly owned generated file;
-  otherwise report a conflict.
+- Runtime adapters live under `installer/<runtime>/` and must preserve user
+  configuration, validate references, report unsupported capabilities, and
+  avoid silently weakening isolation.
+- Default mode must actually activate the runtime's primary agent or main
+  instructions. Never overwrite existing project instruction files wholesale
+  (including `AGENTS.md` or `CLAUDE.md`); use a managed merge block or clearly
+  owned generated file and remove only that managed content on uninstall.
+- Add or update adapter tests when changing runtime path mappings, agent or
+  default-mode rendering, MCP translation, or preservation behavior.
 
 ## Maintain this toolkit
 

@@ -63,7 +63,9 @@ security boundary.
 
 ## Runtime configuration
 
-The installer translates manifests into the target client's MCP configuration
-and merges only toolkit-managed entries. It must preserve unrelated
-configuration, detect naming conflicts, avoid duplicate registrations, and never
-silently replace user-managed servers.
+Runtime adapters translate manifests into native MCP configuration: managed
+sections in `.codex/config.toml` for Codex, `mcpServers` in `.mcp.json` for
+Claude Code, and `mcp.servers` in `opencode.jsonc` for OpenCode. Each adapter
+merges only toolkit-managed entries, preserves unrelated configuration,
+detects naming conflicts, avoids duplicate registrations, and never silently
+replaces user-managed servers.

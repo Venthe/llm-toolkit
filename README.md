@@ -2,7 +2,8 @@
 
 A personal, composable toolkit for agent identities, reusable skills, and MCP
 servers. The repository is the canonical source of truth; an installer deploys
-selected compositions into supported LLM runtimes.
+selected profiles through explicit runtime adapters for Codex, Claude Code, and
+OpenCode.
 
 The design separates five concerns:
 
@@ -11,8 +12,8 @@ The design separates five concerns:
 | Agent | Who performs the work: identity, role, values, and behaviour. |
 | Skill | How specialised work is performed: reusable knowledge and workflows. |
 | MCP | Which external capabilities can be connected. |
-| Profile | Which agents, skills, and MCP servers are composed together. |
-| Installer | How a composition is deployed into a runtime. |
+| Profile | A named agent composition: optional soul, skills, and MCP servers. |
+| Installer | How a composition is translated into runtime-specific files. |
 
 The toolkit is intentionally personal and opinionated. It is not a universal
 agent framework, package manager, model registry, or orchestration platform.
@@ -35,6 +36,11 @@ llm-toolkit/
 ├── profiles.yaml           # Actual agent-centric compositions
 ├── profiles.example.yaml   # Illustrative profile schema
 ├── install.js              # Installer entry point and CLI implementation
+├── installer/              # Shared helpers and runtime adapters
+│   ├── codex/
+│   ├── claude/
+│   ├── opencode/
+│   └── shared.js
 ├── tests/installer.test.js # Installer regression tests
 ├── AGENTS.md               # Guidance for agents working on this repository
 ├── ATTRIBUTIONS.md         # Third-party licenses and attributions
@@ -54,7 +60,8 @@ and behavioural instructions.
 ```text
 agents/
 ├── README.md
-└── main.md
+├── main.md
+└── storywriter.md
 ```
 
 An agent soul describes its role, responsibilities, personality, values,
@@ -63,10 +70,10 @@ expected standards of work.
 
 It does not declare models, tool permissions, skill dependencies, MCP servers,
 or runtime-specific configuration. Those concerns belong to profiles and
-deployment adapters. Frontmatter `description` is optional and may be blank.
-See [`agents/README.md`](agents/README.md). Supporting
-design records, such as `docs/storywriter/`, remain documentation and are not
-part of agent souls or runtime deployment.
+runtime adapters. Frontmatter `description` is optional and may be blank. See
+[`agents/README.md`](agents/README.md). Supporting design records, such as
+`docs/storywriter/`, remain documentation and are not part of agent souls or
+runtime deployment.
 
 ## Skills: reusable workflows and knowledge
 
@@ -92,8 +99,8 @@ skills/
 
 First-party and locally adapted skills use the `ltk-` prefix. Imported
 third-party skills retain their upstream names and directory structures. The
-installer checks for collisions both within this repository and against skills
-already visible at the destination runtime.
+installer checks for collisions within this repository and against existing
+entries in the selected adapter's destination skill directory.
 
 Skills should describe focused, actionable workflows with clear activation
 conditions. Use supporting references and scripts for substantial material
@@ -108,7 +115,8 @@ how the server is connected or provisioned; it is not itself an MCP protocol
 standard.
 
 Third-party implementations should generally be referenced and pinned rather
-than vendored. Credentials are never stored in the repository. See
+than vendored. Credentials are never stored in the repository. Runtime adapters
+translate manifests into each runtime's native MCP configuration. See
 [`mcp/README.md`](mcp/README.md).
 
 ## Profiles: agent compositions
@@ -127,77 +135,82 @@ option or comma-separate names to install multiple profiles together in
 `agent` mode. Agent frontmatter `description` is also optional and may be
 blank. See [`profiles.yaml`](profiles.yaml) for the active compositions and
 [`profiles.example.yaml`](profiles.example.yaml) for an illustrative schema.
-The example is not an executable configuration until the referenced skills
-and MCP definitions exist.
+The example references illustrative souls and an MCP server that do not exist
+in this repository; create them before using it as a `profiles.yaml`.
 
 ### Deployment modes
 
-The same profile entry can be deployed as either:
+The same profile can be deployed as either:
 
 - `agent`: a named, delegated agent;
 - `default`: the primary agent or main prompt for a workspace.
 
-These are semantic deployment modes. Runtimes implement them differently, and
-some do not support a custom named primary agent. Adapters translate the soul
-and profile entry to the target runtime's conventions without adding model
-selection to the canonical agent.
+Adapters translate the soul, profile name, deployment mode, skills, and MCP
+configuration to the target runtime's conventions without adding model
+selection to the canonical agent. A workspace should have at most one selected
+default agent for a given deployment operation.
 
-A workspace should have at most one selected default agent for a given
-deployment operation. The installer must not overwrite existing project
-instruction files such as `AGENTS.md` or `CLAUDE.md`; it must use a supported
-merge/include mechanism, a clearly owned generated file, or report a conflict.
-The current `agents` adapter generates default agents under the owned
-`.agents/agents/` directory and leaves project instruction files untouched.
+The adapters implement `default` differently according to each runtime:
+
+- **Codex:** merges a managed instruction block into `AGENTS.md` (or
+  `~/.codex/AGENTS.md` with `--global`) while preserving existing content.
+  `agent` mode writes `.codex/agents/<profile>.toml`.
+- **Claude Code:** merges a managed instruction block into `CLAUDE.md` (or
+  `~/.claude/CLAUDE.md` with `--global`) while preserving existing content.
+  `agent` mode writes `.claude/agents/<profile>.md`.
+- **OpenCode:** writes `.opencode/agents/<profile>.md` with `mode: primary` and
+  sets `default_agent` in `opencode.jsonc`. `agent` mode uses `mode: subagent`.
+  Removal restores the previous `default_agent` value if unchanged by the user.
+
+Managed blocks use `llm-toolkit:default` markers and are removed on uninstall.
+Existing project instruction files are never overwritten wholesale.
 
 ## Installation model
 
-The intended deployment strategy is:
+Requires Node.js 22 or newer. Each runtime has an adapter under
+`installer/<adapter>/`; see [`installer/README.md`](installer/README.md).
 
-| Component | Strategy |
-|---|---|
-| Agents | Generate runtime-specific files from the profile soul or inferred blank identity. |
-| Skills | Symlink individual skill directories. |
-| MCP | Generate or merge runtime-specific server configuration. |
+| Runtime | Skills | Agent definitions | Primary/default | MCP configuration |
+|---|---|---|---|---|
+| `codex` | `.agents/skills/` | `.codex/agents/<profile>.toml` | `AGENTS.md` managed block | `.codex/config.toml` managed sections |
+| `claude` | `.claude/skills/` | `.claude/agents/<profile>.md` | `CLAUDE.md` managed block | `.mcp.json` |
+| `opencode` | `.opencode/skills/` | `.opencode/agents/<profile>.md` | `default_agent` and `mode: primary` in `opencode.jsonc` | `mcp.servers` in `opencode.jsonc` |
 
-Symlink each selected skill directory into the runtime's expected skill
-location. Do not symlink the entire category tree. Installed skill names are
-flat, so they must be unique in the destination runtime.
+Symlink each selected skill directory individually. Do not symlink the entire
+category tree. Installed skill names are flat, so they must be unique in the
+destination runtime.
 
-Requires Node.js 22 or newer. From this checkout, deploy the active default
-profile into a project:
+From this checkout, deploy the active default profile into a project:
 
 ```text
-npx --yes --package . llm-toolkit install --profile default --mode default --target /path/to/project
-npx --yes --package . llm-toolkit update --profile default --mode default --target /path/to/project
-npx --yes --package . llm-toolkit remove --target /path/to/project
+npx --yes --package . llm-toolkit install --runtime codex --profile default --mode default --target /path/to/project
+npx --yes --package . llm-toolkit update --runtime codex --profile default --mode default --target /path/to/project
+npx --yes --package . llm-toolkit remove --runtime codex --target /path/to/project
 ```
 
-The installer writes workspace-local installation state under
-`<project>/.agents/` by default. Use `--global` instead of `--target` to target
-the home directory. Other options include repeated or comma-separated
-`--profile` names, `--runtime <name>` (currently `agents`), `--dry-run`, and
+Use `--runtime claude` or `--runtime opencode` to select another adapter.
+`--runtime` is required. Use `--global` instead of `--target` for user-level
+locations appropriate to the adapter. Other options include repeated or
+comma-separated `--profile` names, `--mode <agent|default>`, `--dry-run`, and
 `--copy` to copy managed skills instead of linking them. For a direct local
 run, use
-`node install.js install --profile default --mode default --target /path/to/project`.
+`node install.js install --runtime codex --profile default --mode default --target /path/to/project`.
 
-Installed resources are placed under the target's `.agents/` directory:
+Per-runtime ownership state is stored under:
 
 ```text
-.agents/
-├── skills/<skill-name>          # Linked or copied skill directories
-├── agents/<profile>.md          # Generated agent files
-├── mcp.json                     # Merged MCP server configuration
-└── llm-toolkit/
-    ├── manifest.json            # Toolkit ownership and safe uninstall state
-    ├── LICENSE
-    └── ATTRIBUTIONS.md
+.agents/llm-toolkit/<runtime>/
+├── manifest.json
+├── LICENSE
+└── ATTRIBUTIONS.md
 ```
 
 The installer refuses destination collisions with unmanaged resources, detects
 duplicate skill names in this repository, preserves unrelated MCP
-configuration, and removes only resources recorded in its ownership manifest.
-It reports limitations when the runtime exposes skills or MCP servers at
-workspace or session scope instead of providing per-agent isolation.
+configuration and existing instruction-file content, and removes only
+resources recorded in the selected runtime's ownership manifest. It reports
+limitations when skills or MCP servers are exposed at workspace or session
+scope instead of providing per-agent isolation.
 
 ## Composition is not isolation
 
@@ -265,14 +278,14 @@ checked with markdownlint-cli2 0.17.2. Run these commands from the repository
 root:
 
 ```text
-npx --yes prettier@3.5.3 --check "*.md" "agents/**/*.md" "mcp/**/*.md" "skills/**/*.md"
-npx --yes markdownlint-cli2@0.17.2 "*.md" "agents/**/*.md" "mcp/**/*.md" "skills/**/*.md"
+npx --yes prettier@3.5.3 --check "*.md" "agents/**/*.md" "mcp/**/*.md" "skills/**/*.md" "installer/**/*.md"
+npx --yes markdownlint-cli2@0.17.2 "*.md" "agents/**/*.md" "mcp/**/*.md" "skills/**/*.md" "installer/**/*.md"
 ```
 
 To apply the formatter:
 
 ```text
-npx --yes prettier@3.5.3 --write "*.md" "agents/**/*.md" "mcp/**/*.md" "skills/**/*.md"
+npx --yes prettier@3.5.3 --write "*.md" "agents/**/*.md" "mcp/**/*.md" "skills/**/*.md" "installer/**/*.md"
 ```
 
 On Windows PowerShell systems that block `npx.ps1`, use `npx.cmd` in place of
@@ -284,9 +297,9 @@ the repository's document structure governs those cases.
 ## Current status
 
 This repository contains the component conventions, agent souls, skills, MCP
-manifest convention, profile schema, and a reference `agents`-runtime installer
-that manages workspace-local `.agents/` deployments. Additional runtime
-adapters and evaluation suites are not yet included.
+manifest convention, profile schema, and installer adapters for Codex, Claude
+Code, and OpenCode, including default-agent activation and runtime-specific MCP
+configuration. Evaluation suites are not yet included.
 
 ## License
 

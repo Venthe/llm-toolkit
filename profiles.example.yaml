@@ -1,5 +1,5 @@
 # Illustrative schema only. Profiles are agent entries keyed by profile name.
-# Create referenced souls, skills, and MCP definitions before using this as an
+# Create the referenced souls and MCP definitions before using this as an
 # actual profiles.yaml. `soul`, `skills`, and `mcp` are optional; omitted
 # skills or mcp lists default to empty, and an omitted soul infers
 # agents/<profile>.md or a blank agent identity.

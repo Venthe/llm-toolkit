@@ -4,6 +4,15 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import codexAdapter from "./installer/codex/index.js";
+import claudeAdapter from "./installer/claude/index.js";
+import opencodeAdapter from "./installer/opencode/index.js";
+
+const ADAPTERS = {
+  codex: codexAdapter,
+  claude: claudeAdapter,
+  opencode: opencodeAdapter,
+};
 
 async function stat(location) {
   try {
@@ -278,17 +287,16 @@ function parseYaml(text, label) {
   return value;
 }
 
-function parseFrontmatter(text, label) {
+function splitFrontmatter(text, label) {
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) throw new Error(`${label}: missing or malformed frontmatter`);
   const data = parseYaml(match[1], label);
   if (!isObject(data))
     throw new Error(`${label}: frontmatter must be a mapping`);
-  return data;
+  return { data, body: text.slice(match[0].length) };
 }
 
-function validateSoul(text, label) {
-  const data = parseFrontmatter(text, label);
+function validateSoul(data, label) {
   const keys = Object.keys(data);
   const extra = keys.filter((key) => !["name", "description"].includes(key));
   if (extra.length)
@@ -309,17 +317,68 @@ function validateSoul(text, label) {
   };
 }
 
-function emptyManifest() {
-  return { version: 1, skills: [], agents: {}, mcp: [], files: [] };
+const BLOCK_START = "<!-- llm-toolkit:default:start -->";
+const BLOCK_END = "<!-- llm-toolkit:default:end -->";
+
+function locateManagedBlock(text) {
+  const start = text.indexOf(BLOCK_START);
+  const end = text.indexOf(BLOCK_END);
+  if (start === -1 && end === -1) return null;
+  if (start === -1 || end === -1 || end < start)
+    throw new Error("Malformed llm-toolkit managed block");
+  return { start, end: end + BLOCK_END.length };
 }
 
-function normalizeManifest(data, label) {
-  if (!isObject(data) || data.version !== 1)
+function upsertManagedBlock(existingText, body) {
+  const block = `${BLOCK_START}\n${body.trim()}\n${BLOCK_END}`;
+  if (existingText === null) return `${block}\n`;
+  const location = locateManagedBlock(existingText);
+  if (location)
+    return (
+      existingText.slice(0, location.start) +
+      block +
+      existingText.slice(location.end)
+    );
+  const prefix = existingText.replace(/\s+$/, "");
+  return prefix ? `${prefix}\n\n${block}\n` : `${block}\n`;
+}
+
+function removeManagedBlock(existingText) {
+  const location = locateManagedBlock(existingText);
+  if (!location) return existingText;
+  const before = existingText.slice(0, location.start).replace(/\s+$/, "");
+  const after = existingText
+    .slice(location.end)
+    .replace(/^\s*\n?/, "")
+    .replace(/\s+$/, "");
+  if (before && after) return `${before}\n\n${after}\n`;
+  if (before) return `${before}\n`;
+  if (after) return `${after}\n`;
+  return "";
+}
+
+function emptyManifest(runtime) {
+  return {
+    version: 1,
+    runtime,
+    skills: [],
+    agents: {},
+    mcp: [],
+    primary: null,
+    files: [],
+  };
+}
+
+function normalizeManifest(data, label, runtime) {
+  if (!isObject(data) || data.version !== 1 || data.runtime !== runtime)
     throw new Error(`${label}: unsupported toolkit manifest`);
-  const manifest = emptyManifest();
+  const manifest = emptyManifest(runtime);
   for (const field of ["skills", "mcp", "files"]) {
     if (data[field] === undefined) continue;
-    if (!Array.isArray(data[field]) || !data[field].every((v) => typeof v === "string"))
+    if (
+      !Array.isArray(data[field]) ||
+      !data[field].every((value) => typeof value === "string")
+    )
       throw new Error(`${label}: invalid manifest ${field}`);
     manifest[field] = [...new Set(data[field])];
   }
@@ -330,16 +389,52 @@ function normalizeManifest(data, label) {
       if (
         !isObject(entry) ||
         !["agent", "default"].includes(entry.mode) ||
-        typeof entry.soul !== "string"
+        typeof entry.soul !== "string" ||
+        typeof entry.path !== "string"
       )
         throw new Error(`${label}: invalid manifest agent entry: ${key}`);
-      manifest.agents[key] = { mode: entry.mode, soul: entry.soul };
+      manifest.agents[key] = {
+        mode: entry.mode,
+        soul: entry.soul,
+        path: entry.path,
+      };
+    }
+  }
+  if (data.primary !== null && data.primary !== undefined) {
+    if (!isObject(data.primary) || typeof data.primary.key !== "string")
+      throw new Error(`${label}: invalid manifest primary entry`);
+    if (data.primary.kind === "block") {
+      if (
+        typeof data.primary.file !== "string" ||
+        typeof data.primary.created !== "boolean"
+      )
+        throw new Error(`${label}: invalid manifest primary block entry`);
+      manifest.primary = {
+        kind: "block",
+        key: data.primary.key,
+        file: data.primary.file,
+        created: data.primary.created,
+      };
+    } else if (data.primary.kind === "config") {
+      if (
+        data.primary.previous !== undefined &&
+        data.primary.previous !== null &&
+        typeof data.primary.previous !== "string"
+      )
+        throw new Error(`${label}: invalid manifest primary previous value`);
+      manifest.primary = {
+        kind: "config",
+        key: data.primary.key,
+        previous: data.primary.previous ?? null,
+      };
+    } else {
+      throw new Error(`${label}: invalid manifest primary kind`);
     }
   }
   return manifest;
 }
 
-async function loadManifest(manifestPath) {
+async function loadManifest(manifestPath, runtime) {
   const info = await stat(manifestPath);
   if (!info) return null;
   if (info.isSymbolicLink()) throw new Error(`Linked path: ${manifestPath}`);
@@ -350,7 +445,7 @@ async function loadManifest(manifestPath) {
   } catch (error) {
     throw new Error(`Invalid toolkit manifest: ${error.message}`);
   }
-  return normalizeManifest(data, manifestPath);
+  return normalizeManifest(data, manifestPath, runtime);
 }
 
 function validateProfileEntry(profileName, entry, label) {
@@ -439,7 +534,7 @@ async function discoverSourceSkills(source) {
       const entrypoint = path.join(from, "SKILL.md");
       if (!(await stat(entrypoint))?.isFile()) continue;
       await validateTree(from);
-      const frontmatter = parseFrontmatter(
+      const { data: frontmatter } = splitFrontmatter(
         await fs.readFile(entrypoint, "utf8"),
         entrypoint,
       );
@@ -485,16 +580,17 @@ async function loadMcpServer(source, name) {
     const env = manifest.env ?? [];
     if (!Array.isArray(env) || !env.every((name) => typeof name === "string"))
       throw new Error(`${manifestPath}: env must be a list of variable names`);
-    const config = { command: manifest.command, args: [...args] };
-    if (env.length)
-      config.env = Object.fromEntries(
-        env.map((name) => [name, `\${${name}}`]),
-      );
-    return config;
+    return {
+      name,
+      description: manifest.description.trim(),
+      transport: "stdio",
+      command: manifest.command,
+      args: [...args],
+      env: [...env],
+    };
   }
   if (typeof manifest.url !== "string" || !manifest.url.trim())
     throw new Error(`${manifestPath}: http transport requires url`);
-  const config = { url: manifest.url };
   const headers = manifest.headers ?? {};
   if (!isObject(headers))
     throw new Error(`${manifestPath}: headers must map names to env variables`);
@@ -502,14 +598,13 @@ async function loadMcpServer(source, name) {
     if (typeof variable !== "string" || !variable.trim())
       throw new Error(`${manifestPath}: invalid header mapping for ${header}`);
   }
-  if (Object.keys(headers).length)
-    config.headers = Object.fromEntries(
-      Object.entries(headers).map(([header, variable]) => [
-        header,
-        `\${${variable}}`,
-      ]),
-    );
-  return config;
+  return {
+    name,
+    description: manifest.description.trim(),
+    transport: "http",
+    url: manifest.url,
+    headers: { ...headers },
+  };
 }
 
 async function removePath(location) {
@@ -520,6 +615,10 @@ async function removePath(location) {
   return true;
 }
 
+function relativePath(project, location) {
+  return path.relative(project, location).split(path.sep).join("/");
+}
+
 export async function manage(
   action,
   source,
@@ -527,44 +626,69 @@ export async function manage(
   {
     profile,
     mode = "agent",
-    runtime = "agents",
+    runtime,
     dryRun = false,
     copy = false,
+    global = false,
   } = {},
 ) {
   if (!["install", "update", "remove"].includes(action))
     throw new Error("Expected install, update, or remove");
   if (!["agent", "default"].includes(mode))
     throw new Error("Expected mode 'agent' or 'default'");
-  if (runtime !== "agents") throw new Error(`Unsupported runtime: ${runtime}`);
+  const adapter = ADAPTERS[runtime];
+  if (!adapter)
+    throw new Error("Specify --runtime as codex, claude, or opencode");
   source = path.resolve(source);
-  const target = path.resolve(project, ".agents");
-  await rejectLinks(target);
-  if (inside(target, source) || inside(source, target))
-    throw new Error("Source and target overlap");
-  const manifestPath = path.join(target, "llm-toolkit", "manifest.json");
+  project = path.resolve(project);
+  const locations = await adapter.locations({ projectRoot: project, global });
+  const stateDir = path.join(project, ".agents", "llm-toolkit", adapter.name);
+  const manifestPath = path.join(stateDir, "manifest.json");
   await rejectLinks(path.dirname(manifestPath));
-  const existingManifest = await loadManifest(manifestPath);
-  const manifest = existingManifest ?? emptyManifest();
+  const existingManifest = await loadManifest(manifestPath, adapter.name);
   const warnings = [];
   const actions = [];
 
-  async function checkDestination(to, allowedSymlink = false) {
-    if (!inside(target, to) || to === target)
-      throw new Error(`Invalid destination: ${to}`);
-    await rejectLinks(path.dirname(to));
-    const info = await stat(to);
+  function assertNoOverlap(location) {
+    if (inside(source, location) || inside(location, source))
+      throw new Error("Source and target overlap");
+  }
+
+  async function checkDestination(location, { allowSymlink = false } = {}) {
+    if (!inside(project, location))
+      throw new Error(`Invalid destination: ${location}`);
+    assertNoOverlap(location);
+    await rejectLinks(path.dirname(location));
+    const info = await stat(location);
     if (info) {
-      if (allowedSymlink && info.isSymbolicLink()) return info;
-      await validateTree(to);
+      if (allowSymlink && info.isSymbolicLink()) return info;
+      await validateTree(location);
     }
-    for (let parent = path.dirname(to); ; parent = path.dirname(parent)) {
+    for (let parent = path.dirname(location); ; parent = path.dirname(parent)) {
       const parentInfo = await stat(parent);
       if (parentInfo && !parentInfo.isDirectory())
         throw new Error(`Not a directory: ${parent}`);
       if (parent === path.dirname(parent)) break;
     }
     return info;
+  }
+
+  async function checkExistingFile(location) {
+    const info = await checkDestination(location);
+    if (info && !info.isFile())
+      throw new Error(`Not a file: ${location}`);
+    return info;
+  }
+
+  function manifestRelative(location) {
+    return relativePath(project, location);
+  }
+
+  function resolveManifestPath(relative) {
+    const resolved = path.resolve(project, relative);
+    if (!inside(project, resolved))
+      throw new Error(`Invalid manifest path: ${relative}`);
+    return resolved;
   }
 
   if (action === "remove") {
@@ -574,58 +698,124 @@ export async function manage(
     }
     const removals = [];
     for (const name of existingManifest.skills) {
-      const to = path.join(target, "skills", name);
-      await checkDestination(to, true);
+      const to = path.join(locations.skillsDir, name);
+      await checkDestination(to, { allowSymlink: true });
       if (await stat(to)) removals.push(to);
     }
-    for (const key of Object.keys(existingManifest.agents)) {
-      const to = path.join(target, "agents", `${key}.md`);
+    for (const entry of Object.values(existingManifest.agents)) {
+      const to = resolveManifestPath(entry.path);
       await checkDestination(to);
       if (await stat(to)) removals.push(to);
     }
     for (const name of existingManifest.files) {
-      const to = path.join(target, "llm-toolkit", name);
+      const to = path.join(stateDir, name);
       await checkDestination(to);
       if (await stat(to)) removals.push(to);
     }
-    let mcpPath = path.join(target, "mcp.json");
-    let updatedMcp = null;
-    if (existingManifest.mcp.length) {
-      await checkDestination(mcpPath);
-      const info = await stat(mcpPath);
+
+    let configAction = null;
+    const hasConfigRemoval =
+      existingManifest.mcp.length > 0 || existingManifest.primary?.kind === "config";
+    if (hasConfigRemoval) {
+      const configInfo = await checkExistingFile(locations.configPath);
+      const existingConfig = configInfo
+        ? await fs.readFile(locations.configPath, "utf8")
+        : null;
+      const content = await adapter.updateConfig({
+        existingText: existingConfig,
+        selectedMcp: new Map(),
+        ownedMcp: existingManifest.mcp,
+        removeMcp: existingManifest.mcp,
+        defaultAgent: undefined,
+        removePrimary: existingManifest.primary?.kind === "config",
+        ownedDefaultAgent: existingManifest.primary?.key,
+        previousDefaultAgent: existingManifest.primary?.previous,
+      });
+      if (content !== null && content !== existingConfig)
+        configAction = { path: locations.configPath, content };
+    }
+
+    let primaryRemoval = null;
+    if (existingManifest.primary?.kind === "block") {
+      const file = resolveManifestPath(existingManifest.primary.file);
+      const info = await checkExistingFile(file);
       if (info) {
-        let config;
-        try {
-          config = JSON.parse(await fs.readFile(mcpPath, "utf8"));
-        } catch (error) {
-          throw new Error(`Invalid MCP configuration: ${error.message}`);
-        }
-        if (!isObject(config) || !isObject(config.mcpServers))
-          throw new Error(`Invalid MCP configuration: ${mcpPath}`);
-        updatedMcp = config;
-        for (const name of existingManifest.mcp) {
-          if (Object.hasOwn(updatedMcp.mcpServers, name))
-            delete updatedMcp.mcpServers[name];
-        }
+        const existingText = await fs.readFile(file, "utf8");
+        const content = removeManagedBlock(existingText);
+        primaryRemoval = {
+          path: file,
+          content,
+          removeFile:
+            existingManifest.primary.created && content.trim() === "",
+        };
       }
     }
+
     await checkDestination(manifestPath);
     if (dryRun) {
       actions.push(
         ...removals.map((to) => ({ action: "remove", path: to })),
-        ...(updatedMcp ? [{ action: "update", path: mcpPath }] : []),
-        { action: "remove", path: manifestPath },
+        ...(configAction
+          ? [
+              {
+                action: configAction.content === "" ? "remove" : "write",
+                kind: "config",
+                path: configAction.path,
+              },
+            ]
+          : []),
+        ...(primaryRemoval
+          ? [
+              {
+                action: primaryRemoval.removeFile ? "remove" : "write",
+                kind: "primary",
+                path: primaryRemoval.path,
+              },
+            ]
+          : []),
+        { action: "remove", kind: "manifest", path: manifestPath },
       );
       return { count: actions.length, actions, warnings, dryRun };
     }
     for (const to of removals) await removePath(to);
-    if (updatedMcp)
-      await fs.writeFile(mcpPath, `${JSON.stringify(updatedMcp, null, 2)}\n`);
+    if (configAction) {
+      if (configAction.content === "")
+        await removePath(configAction.path);
+      else
+        await fs.writeFile(configAction.path, configAction.content, "utf8");
+    }
+    if (primaryRemoval) {
+      if (primaryRemoval.removeFile)
+        await removePath(primaryRemoval.path);
+      else
+        await fs.writeFile(
+          primaryRemoval.path,
+          primaryRemoval.content,
+          "utf8",
+        );
+    }
     await removePath(manifestPath);
     actions.push(
       ...removals.map((to) => ({ action: "remove", path: to })),
-      ...(updatedMcp ? [{ action: "update", path: mcpPath }] : []),
-      { action: "remove", path: manifestPath },
+      ...(configAction
+        ? [
+            {
+              action: configAction.content === "" ? "remove" : "write",
+              kind: "config",
+              path: configAction.path,
+            },
+          ]
+        : []),
+      ...(primaryRemoval
+        ? [
+            {
+              action: primaryRemoval.removeFile ? "remove" : "write",
+              kind: "primary",
+              path: primaryRemoval.path,
+            },
+          ]
+        : []),
+      { action: "remove", kind: "manifest", path: manifestPath },
     );
     return { count: actions.length, actions, warnings, dryRun };
   }
@@ -649,6 +839,8 @@ export async function manage(
       if (inside(source, inferred) && (await stat(inferred))?.isFile())
         soulPath = inferred;
     }
+    let soulData;
+    let soulBody;
     if (soulPath) {
       if (!inside(source, soulPath))
         throw new Error(`Soul path escapes source: ${entry.soul}`);
@@ -658,20 +850,26 @@ export async function manage(
       await rejectLinks(path.dirname(soulPath));
       await validateTree(soulPath);
       soulText = await fs.readFile(soulPath, "utf8");
-      validateSoul(soulText, soulPath);
+      const split = splitFrontmatter(soulText, soulPath);
+      soulData = validateSoul(split.data, soulPath);
+      soulBody = split.body;
       if (!entry.soul)
-        soulReference = path
-          .relative(source, soulPath)
-          .split(path.sep)
-          .join("/");
+        soulReference = relativePath(source, soulPath);
     } else {
       soulText = `---\nname: ${entry.key}\ndescription: ""\n---\n`;
+      soulData = validateSoul(
+        { name: entry.key, description: "" },
+        `profile ${entry.key}`,
+      );
+      soulBody = "";
     }
     selectedAgents.push({
       key: entry.key,
       soul: soulReference,
       soulPath,
       soulText,
+      soulData,
+      soulBody,
       mode,
     });
     for (const reference of entry.skills) {
@@ -680,8 +878,8 @@ export async function manage(
       selectedSkills.set(skill.name, skill);
     }
     for (const name of entry.mcp) {
-      const config = await loadMcpServer(source, name);
-      selectedMcp.set(name, config);
+      const server = await loadMcpServer(source, name);
+      selectedMcp.set(name, server);
     }
   }
   if (!byName.size) throw new Error("No skills found in source");
@@ -690,116 +888,185 @@ export async function manage(
     a.name.localeCompare(b.name),
   );
   for (const skill of desiredSkills) {
-    const to = path.join(target, "skills", skill.name);
-    const info = await checkDestination(to, true);
+    const to = path.join(locations.skillsDir, skill.name);
+    const info = await checkDestination(to, { allowSymlink: true });
     if (info && !existingManifest?.skills.includes(skill.name))
       throw new Error(`Skill collision: ${to}`);
   }
+
+  const agentFiles = [];
   for (const entry of selectedAgents) {
-    const to = path.join(target, "agents", `${entry.key}.md`);
+    const rendered = adapter.renderAgent(entry);
+    if (!rendered) continue;
+    const to = path.join(locations.agentsDir, rendered.filename);
     const info = await checkDestination(to);
     if (info && !Object.hasOwn(existingManifest?.agents ?? {}, entry.key))
       throw new Error(`Agent collision: ${to}`);
+    const relative = manifestRelative(to);
+    agentFiles.push({ entry, to, content: rendered.content, path: relative });
   }
+
   const files = [];
   for (const name of ["LICENSE", "ATTRIBUTIONS.md"]) {
     const from = path.join(source, name);
     const info = await stat(from);
     if (!info) continue;
     await validateTree(from);
-    const to = path.join(target, "llm-toolkit", name);
+    const to = path.join(stateDir, name);
     const existing = await checkDestination(to);
     if (existing && !existingManifest?.files.includes(name))
       throw new Error(`File collision: ${to}`);
     files.push({ name, from, to });
   }
-  let mcpPath = path.join(target, "mcp.json");
-  let updatedMcpConfig = null;
-  if (selectedMcp.size) {
-    await checkDestination(mcpPath);
-    const info = await stat(mcpPath);
-    let current = { mcpServers: {} };
-    if (info) {
-      try {
-        current = JSON.parse(await fs.readFile(mcpPath, "utf8"));
-      } catch (error) {
-        throw new Error(`Invalid MCP configuration: ${error.message}`);
-      }
-      if (!isObject(current) || !isObject(current.mcpServers))
-        throw new Error(`Invalid MCP configuration: ${mcpPath}`);
-    }
-    const servers = { ...current.mcpServers };
-    for (const [name, config] of selectedMcp) {
-      if (
-        Object.hasOwn(servers, name) &&
-        !existingManifest?.mcp.includes(name)
-      )
-        throw new Error(`MCP server collision: ${name}`);
-      servers[name] = config;
-    }
-    updatedMcpConfig = { ...current, mcpServers: servers };
+
+  let primaryBlock = null;
+  const defaultEntry = mode === "default" ? selectedAgents[0] : null;
+  if (
+    defaultEntry &&
+    locations.primaryInstructionFile &&
+    adapter.primaryBlockContent(defaultEntry) !== null
+  ) {
+    const file = locations.primaryInstructionFile;
+    const info = await checkExistingFile(file);
+    const existingText = info ? await fs.readFile(file, "utf8") : null;
+    const content = upsertManagedBlock(
+      existingText,
+      adapter.primaryBlockContent(defaultEntry),
+    );
+    const previous =
+      existingManifest?.primary?.kind === "block" &&
+      resolveManifestPath(existingManifest.primary.file) === file
+        ? existingManifest.primary
+        : null;
+    const created = previous ? previous.created : !info;
+    primaryBlock = {
+      path: file,
+      content,
+      manifest: {
+        kind: "block",
+        key: defaultEntry.key,
+        file: manifestRelative(file),
+        created,
+      },
+    };
   }
 
-  if (desiredSkills.length)
-    warnings.push(
-      "Runtime 'agents' exposes skills at workspace level; per-agent skill isolation is unavailable.",
-    );
-  if (selectedMcp.size)
-    warnings.push(
-      "MCP servers are configured at workspace level; per-agent authorization is unavailable in runtime 'agents'.",
-    );
-  if (mode === "default") {
-    for (const name of ["AGENTS.md", "CLAUDE.md"]) {
-      if (await stat(path.join(project, name)))
-        warnings.push(
-          `Existing ${name} was left untouched; the default agent is generated under .agents/agents/.`,
-        );
+  let configAction = null;
+  let nextPrimary = existingManifest?.primary ?? null;
+  const configDefaultAgent =
+    defaultEntry && !locations.primaryInstructionFile ? defaultEntry.key : undefined;
+  const hasConfigChange =
+    selectedMcp.size > 0 || configDefaultAgent !== undefined;
+  if (hasConfigChange) {
+    const configInfo = await checkExistingFile(locations.configPath);
+    const existingConfig = configInfo
+      ? await fs.readFile(locations.configPath, "utf8")
+      : null;
+    if (configDefaultAgent !== undefined) {
+      const previousDefaultAgent =
+        existingManifest?.primary?.kind === "config"
+          ? existingManifest.primary.previous ?? null
+          : adapter.readDefaultAgent?.(existingConfig) ?? null;
+      nextPrimary = {
+        kind: "config",
+        key: configDefaultAgent,
+        previous: previousDefaultAgent,
+      };
     }
+    const content = await adapter.updateConfig({
+      existingText: existingConfig,
+      selectedMcp,
+      ownedMcp: existingManifest?.mcp ?? [],
+      removeMcp: [],
+      defaultAgent: configDefaultAgent,
+      removePrimary: false,
+      ownedDefaultAgent: existingManifest?.primary?.key,
+    });
+    if (content !== null && content !== existingConfig)
+      configAction = { path: locations.configPath, content };
   }
 
+  if (primaryBlock?.manifest) nextPrimary = primaryBlock.manifest;
   const nextManifest = {
     version: 1,
-    skills: [...new Set([...(existingManifest?.skills ?? []), ...desiredSkills.map((skill) => skill.name)])].sort(),
+    runtime: adapter.name,
+    skills: [
+      ...new Set([
+        ...(existingManifest?.skills ?? []),
+        ...desiredSkills.map((skill) => skill.name),
+      ]),
+    ].sort(),
     agents: {
       ...(existingManifest?.agents ?? {}),
       ...Object.fromEntries(
-        selectedAgents.map((entry) => [
+        agentFiles.map(({ entry, path: relative }) => [
           entry.key,
-          { mode: entry.mode, soul: entry.soul },
+          { mode: entry.mode, soul: entry.soul, path: relative },
         ]),
       ),
     },
-    mcp: [...new Set([...(existingManifest?.mcp ?? []), ...selectedMcp.keys()])].sort(),
-    files: [...new Set([...(existingManifest?.files ?? []), ...files.map((file) => file.name)])].sort(),
+    mcp: [
+      ...new Set([
+        ...(existingManifest?.mcp ?? []),
+        ...selectedMcp.keys(),
+      ]),
+    ].sort(),
+    primary: nextPrimary,
+    files: [
+      ...new Set([
+        ...(existingManifest?.files ?? []),
+        ...files.map((file) => file.name),
+      ]),
+    ].sort(),
   };
+
+  if (desiredSkills.length)
+    warnings.push(
+      `Skills are installed at workspace level; runtime '${adapter.name}' does not provide per-agent skill isolation by default.`,
+    );
+  if (selectedMcp.size)
+    warnings.push(
+      `MCP servers are configured at workspace level; runtime '${adapter.name}' does not provide per-agent MCP authorization.`,
+    );
+
+  await checkDestination(manifestPath);
 
   if (dryRun) {
     actions.push(
       ...desiredSkills.map((skill) => ({
         action: "install",
         kind: "skill",
-        path: path.join(target, "skills", skill.name),
+        path: path.join(locations.skillsDir, skill.name),
       })),
-      ...selectedAgents.map((entry) => ({
+      ...agentFiles.map((file) => ({
         action: "install",
         kind: "agent",
-        path: path.join(target, "agents", `${entry.key}.md`),
+        path: file.to,
       })),
-      ...(updatedMcpConfig
-        ? [{ action: "install", kind: "mcp", path: mcpPath }]
-        : []),
       ...files.map((file) => ({
         action: "install",
         kind: "file",
         path: file.to,
       })),
+      ...(primaryBlock
+        ? [{ action: "write", kind: "primary", path: primaryBlock.path }]
+        : []),
+      ...(configAction
+        ? [
+            {
+              action: configAction.content === "" ? "remove" : "write",
+              kind: "config",
+              path: configAction.path,
+            },
+          ]
+        : []),
       { action: "write", kind: "manifest", path: manifestPath },
     );
     return { count: actions.length, actions, warnings, dryRun };
   }
 
   for (const skill of desiredSkills) {
-    const to = path.join(target, "skills", skill.name);
+    const to = path.join(locations.skillsDir, skill.name);
     await fs.mkdir(path.dirname(to), { recursive: true });
     await removePath(to);
     if (copy) await fs.cp(skill.from, to, { recursive: true });
@@ -811,12 +1078,11 @@ export async function manage(
       );
     actions.push({ action: "install", kind: "skill", path: to });
   }
-  for (const entry of selectedAgents) {
-    const to = path.join(target, "agents", `${entry.key}.md`);
-    await fs.mkdir(path.dirname(to), { recursive: true });
-    await removePath(to);
-    await fs.writeFile(to, entry.soulText, "utf8");
-    actions.push({ action: "install", kind: "agent", path: to });
+  for (const file of agentFiles) {
+    await fs.mkdir(path.dirname(file.to), { recursive: true });
+    await removePath(file.to);
+    await fs.writeFile(file.to, file.content, "utf8");
+    actions.push({ action: "install", kind: "agent", path: file.to });
   }
   for (const file of files) {
     await fs.mkdir(path.dirname(file.to), { recursive: true });
@@ -824,16 +1090,34 @@ export async function manage(
     await fs.copyFile(file.from, file.to);
     actions.push({ action: "install", kind: "file", path: file.to });
   }
-  if (updatedMcpConfig) {
-    await fs.mkdir(path.dirname(mcpPath), { recursive: true });
-    await fs.writeFile(
-      mcpPath,
-      `${JSON.stringify(updatedMcpConfig, null, 2)}\n`,
-      "utf8",
-    );
-    actions.push({ action: "install", kind: "mcp", path: mcpPath });
+  if (primaryBlock) {
+    await fs.mkdir(path.dirname(primaryBlock.path), { recursive: true });
+    await fs.writeFile(primaryBlock.path, primaryBlock.content, "utf8");
+    actions.push({
+      action: "write",
+      kind: "primary",
+      path: primaryBlock.path,
+    });
   }
-  await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+  if (configAction) {
+    if (configAction.content === "") {
+      await removePath(configAction.path);
+      actions.push({
+        action: "remove",
+        kind: "config",
+        path: configAction.path,
+      });
+    } else {
+      await fs.mkdir(path.dirname(configAction.path), { recursive: true });
+      await fs.writeFile(configAction.path, configAction.content, "utf8");
+      actions.push({
+        action: "write",
+        kind: "config",
+        path: configAction.path,
+      });
+    }
+  }
+  await fs.mkdir(stateDir, { recursive: true });
   await fs.writeFile(
     manifestPath,
     `${JSON.stringify(nextManifest, null, 2)}\n`,
@@ -860,7 +1144,7 @@ export async function main() {
   });
   if (values.help) {
     console.log(
-      "Usage: llm-toolkit <install|update|remove> [--profile <name>[,<name>...]] [--mode <agent|default>] [--runtime <name>] [--target <project>|--global] [--dry-run] [--copy]",
+      "Usage: llm-toolkit <install|update|remove> --runtime <codex|claude|opencode> [--profile <name>[,<name>...]] [--mode <agent|default>] [--target <project>|--global] [--dry-run] [--copy]",
     );
     return;
   }
@@ -877,14 +1161,15 @@ export async function main() {
   const result = await manage(positionals[0], source, project, {
     profile: values.profile,
     mode: values.mode ?? "agent",
-    runtime: values.runtime ?? "agents",
+    runtime: values.runtime,
     dryRun: values["dry-run"],
     copy: values.copy,
+    global: values.global,
   });
   for (const warning of result.warnings)
     console.warn(`Warning: ${warning}`);
   console.log(
-    `${positionals[0]}${result.dryRun ? " (dry run)" : ""}: ${result.count} entries in ${path.join(project, ".agents")}`,
+    `${positionals[0]}${result.dryRun ? " (dry run)" : ""}: ${result.count} entries in ${project}`,
   );
 }
 

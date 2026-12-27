@@ -8,6 +8,7 @@
   },
   "files": [
     "install.js",
+    "installer/",
     "agents/",
     "skills/",
     "mcp/",

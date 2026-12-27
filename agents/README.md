@@ -55,6 +55,6 @@ path. When `soul` is omitted, the installer checks `agents/<profile>.md` and
 otherwise infers a blank agent identity. The frontmatter `name` identifies the
 canonical soul; the profile name identifies a deployed agent and may differ.
 
-The installer may render the same soul as a delegated agent or as the default
-workspace identity. Runtime-specific formats belong in adapters or generated
-output, not in this source directory.
+Runtime adapters translate the canonical soul into runtime-native agent
+definitions or managed primary instruction blocks/configuration. Runtime-specific
+formats belong in `installer/<adapter>/`, not in this source directory.
