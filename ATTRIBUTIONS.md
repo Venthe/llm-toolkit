@@ -4,9 +4,10 @@ This project includes portions of work adapted from external sources, each under
 
 ## Original Skills
 
-### rewrite-ai-text
+### ltk-rewrite-ai-text
 
-Based on [Humanizer](https://github.com/blader/humanizer).
+Based on [Humanizer](https://github.com/blader/humanizer). See
+[the skill provenance](skills/writing/ltk-rewrite-ai-text/PROVENANCE.md).
 
 ```
 MIT License
@@ -17,9 +18,10 @@ See the license text below.
 
 ---
 
-### session-retrospective
+### ltk-session-retrospective
 
-Based on the [skills](https://github.com/mattpocock/skills) repository.
+Based on the [skills](https://github.com/mattpocock/skills) repository. See
+[the skill provenance](skills/agent-engineering/ltk-session-retrospective/PROVENANCE.md).
 
 ```
 MIT License

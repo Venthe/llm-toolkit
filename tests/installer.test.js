@@ -122,6 +122,42 @@ test("link mode links each skill, copies prompts, and supports switching modes",
   );
 });
 
+test("categorized skills install under their flat skill names", async (t) => {
+  const { source, target, installed } = await fixture(t);
+  await fs.rm(path.join(source, "skills/example"), {
+    recursive: true,
+    force: true,
+  });
+  await fs.mkdir(path.join(source, "skills/engineering/example"), {
+    recursive: true,
+  });
+  await fs.writeFile(
+    path.join(source, "skills/engineering/example/SKILL.md"),
+    "original",
+  );
+  await manage("install", source, target);
+  assert.equal(
+    await fs.readFile(path.join(installed, "skills/example/SKILL.md"), "utf8"),
+    "original",
+  );
+  await assert.rejects(fs.stat(path.join(installed, "skills/engineering")), {
+    code: "ENOENT",
+  });
+});
+
+test("duplicate skill names across categories are rejected", async (t) => {
+  const { source, target, installed } = await fixture(t);
+  await fs.mkdir(path.join(source, "skills/other/example"), {
+    recursive: true,
+  });
+  await fs.writeFile(
+    path.join(source, "skills/other/example/SKILL.md"),
+    "duplicate",
+  );
+  await assert.rejects(manage("install", source, target), /duplicate/i);
+  await assert.rejects(fs.stat(installed), { code: "ENOENT" });
+});
+
 test("broken skill links can be replaced without touching their targets", async (t) => {
   const { source, target, installed, root } = await fixture(t);
   await fs.mkdir(path.join(installed, "skills"), { recursive: true });

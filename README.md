@@ -12,7 +12,7 @@ supporting material. The directory layout is the source of truth for available
 skills; this README intentionally does not duplicate that inventory.
 
 ```text
-skills/<skill-name>/
+skills/<category>/<skill-name>/
     SKILL.md           Selection metadata and core workflow
     references/        Topic-specific guidance, when needed
     scripts/           Executable helpers, when needed
@@ -143,8 +143,8 @@ run Playwright later without a global installation, use
 
 ## Maintain and validate
 
-Use [skill-writing](skills/skill-writing/SKILL.md) when changing skills. Its
-[validation guide](skills/skill-writing/references/validation.md) documents
+Use [skill-writing](skills/agent-engineering/ltk-skill-writing/SKILL.md) when changing skills. Its
+[validation guide](skills/agent-engineering/ltk-skill-writing/references/validation.md) documents
 prerequisites, commands, checks, and limitations.
 
 Validate after editing metadata, moving resources, or changing local links.

@@ -55,27 +55,50 @@ export async function manage(action, source, project, { link = false } = {}) {
   ) {
     throw new Error("Source and target overlap");
   }
-  const entries = [];
-  for (const folder of ["skills", "prompts"]) {
-    const base = path.join(source, folder);
-    await rejectLinks(base);
-    for (const name of await fs.readdir(base)) {
-      const from = path.join(base, name);
-      await validateTree(from);
-      const info = await stat(from);
-      if (
-        folder === "skills"
-          ? !info.isDirectory() ||
-            !(await stat(path.join(from, "SKILL.md")))?.isFile()
-          : !info.isFile() || !name.endsWith(".md")
-      )
-        continue;
-      entries.push({
-        from,
-        to: path.join(target, folder, name),
-        skill: folder === "skills",
-      });
+  async function addSkill(candidates, from, name) {
+    const info = await stat(from);
+    if (!info?.isDirectory()) return;
+    if (!(await stat(path.join(from, "SKILL.md")))?.isFile()) return;
+    await validateTree(from);
+    if (candidates.has(name))
+      throw new Error(`Duplicate skill name: ${name}`);
+    candidates.set(name, from);
+  }
+  const skills = new Map();
+  const skillsBase = path.join(source, "skills");
+  await rejectLinks(skillsBase);
+  for (const name of (await fs.readdir(skillsBase)).sort()) {
+    const entry = path.join(skillsBase, name);
+    const info = await stat(entry);
+    if (!info?.isDirectory()) continue;
+    if ((await stat(path.join(entry, "SKILL.md")))?.isFile()) {
+      await addSkill(skills, entry, name);
+      continue;
     }
+    for (const child of (await fs.readdir(entry)).sort()) {
+      const from = path.join(entry, child);
+      const childInfo = await stat(from);
+      if (!childInfo?.isDirectory()) continue;
+      await addSkill(skills, from, child);
+    }
+  }
+  const entries = [...skills].map(([name, from]) => ({
+    from,
+    to: path.join(target, "skills", name),
+    skill: true,
+  }));
+  const prompts = path.join(source, "prompts");
+  await rejectLinks(prompts);
+  for (const name of await fs.readdir(prompts)) {
+    const from = path.join(prompts, name);
+    const info = await stat(from);
+    if (!info?.isFile() || !name.endsWith(".md")) continue;
+    await validateTree(from);
+    entries.push({
+      from,
+      to: path.join(target, "prompts", name),
+      skill: false,
+    });
   }
   for (const name of ["LICENSE", "ATTRIBUTIONS.md"]) {
     const from = path.join(source, name);
