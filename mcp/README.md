@@ -1,0 +1,37 @@
+# MCP servers
+
+This directory is a catalogue of MCP server definitions and optional self-developed implementations.
+
+## Layout
+
+```text
+mcp/
+├── <server-name>/
+│   ├── server.yaml
+│   ├── README.md
+│   └── ...                 # Optional implementation or supporting files
+```
+
+`server.yaml` is a toolkit-specific manifest. It is not defined by the MCP protocol. Its eventual schema should describe the server's identity and purpose, transport, startup or connection requirements, dependencies, required environment-variable names, and security considerations.
+
+For third-party servers, prefer a pinned upstream package or source reference plus configuration metadata over vendoring the implementation. For servers developed in this repository, the directory may contain the normal project files and implementation.
+
+## Security
+
+- Never store secret values, access tokens, private keys, or passwords in manifests or source control.
+- Describe required environment-variable names, not their values.
+- Pin third-party server versions or source revisions and record provenance.
+- Inspect server code, dependencies, and requested permissions before adoption or updates.
+- Use authenticated and encrypted remote connections where applicable.
+- Apply least privilege to server credentials, tools, resources, filesystem access, and network access.
+- Do not assume that registering a server grants safe or appropriately scoped access.
+
+## Profiles and authorization
+
+Profiles list the MCP servers desired by an agent entry. This is declarative composition, not necessarily per-agent authorization. Some runtimes configure MCP servers at workspace or session scope and share them with multiple agents.
+
+Where per-agent isolation matters, enforce it through capabilities supported by the host, separate server instances/credentials, or authorization at the MCP server and upstream service. Runtime adapters must report when the requested boundary cannot be enforced; they must not present configuration grouping as a security boundary.
+
+## Runtime configuration
+
+The installer translates manifests into the target client's MCP configuration and merges only toolkit-managed entries. It must preserve unrelated configuration, detect naming conflicts, avoid duplicate registrations, and never silently replace user-managed servers.

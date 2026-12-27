@@ -1,0 +1,34 @@
+# Illustrative schema only. Create the referenced souls, skills, and MCP
+# definitions before using this as an actual profiles.yaml.
+profiles:
+  backend:
+    agents:
+      - key: system-architect
+        soul: agents/architect.md
+        skills:
+          - software-engineering/ltk-system-design
+          - software-engineering/ltk-architecture-review
+          - infrastructure/ltk-kubernetes
+          - infrastructure/ltk-terraform
+        mcp:
+          - github
+          - postgres
+
+      - key: reviewer
+        soul: agents/code-reviewer.md
+        skills:
+          - software-engineering/ltk-code-review
+          - software-engineering/ltk-security-review
+          - software-engineering/ltk-testing
+        mcp:
+          - github
+
+  research:
+    agents:
+      - key: researcher
+        soul: agents/researcher.md
+        skills:
+          - research/ltk-web-research
+          - research/ltk-source-evaluation
+          - research/ltk-synthesis
+        mcp: []

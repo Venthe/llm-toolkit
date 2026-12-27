@@ -1,15 +1,18 @@
 {
   "name": "llm-toolkit",
   "version": "0.1.0",
-  "description": "Copy reusable agent skills and prompts into a project",
+  "description": "Compose and deploy agents, skills, and MCP servers into a project",
   "type": "module",
   "bin": {
     "llm-toolkit": "bin/llm-toolkit.js"
   },
   "files": [
     "bin/",
+    "agents/",
     "skills/",
-    "prompts/",
+    "mcp/",
+    "profiles.yaml",
+    "profiles.example.yaml",
     "LICENSE",
     "ATTRIBUTIONS.md"
   ],

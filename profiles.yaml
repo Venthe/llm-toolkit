@@ -1,0 +1,27 @@
+profiles:
+  default:
+    agents:
+      - key: default
+        soul: agents/setup-concise-style.md
+        skills:
+          - agent-engineering/ltk-session-retrospective
+          - agent-engineering/ltk-skill-writing
+          - infrastructure/ltk-cloud-native-architecture
+          - infrastructure/ltk-container-workflow
+          - software-engineering/ltk-draw-diagram
+          - software-engineering/ltk-git-bare-worktrees
+          - software-engineering/ltk-git-version-control
+          - software-engineering/ltk-implement
+          - software-engineering/ltk-rewrite-commit-chain
+          - software-engineering/ltk-software-debugging
+          - software-engineering/ltk-software-development
+          - software-engineering/ltk-software-testing
+          - software-engineering/ltk-use-domain-language
+          - software-engineering/ltk-write-adr
+          - software-engineering/ltk-write-commit-message
+          - software-engineering/ltk-write-pull-request
+          - software-engineering/ltk-write-ticket
+          - writing/ltk-prefer-explicit-communication
+          - writing/ltk-rewrite-ai-text
+          - writing/ltk-storywriter
+        mcp: []

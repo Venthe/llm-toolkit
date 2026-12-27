@@ -88,17 +88,19 @@ export async function manage(action, source, project, { link = false } = {}) {
     skill: true,
   }));
   const prompts = path.join(source, "prompts");
-  await rejectLinks(prompts);
-  for (const name of await fs.readdir(prompts)) {
-    const from = path.join(prompts, name);
-    const info = await stat(from);
-    if (!info?.isFile() || !name.endsWith(".md")) continue;
-    await validateTree(from);
-    entries.push({
-      from,
-      to: path.join(target, "prompts", name),
-      skill: false,
-    });
+  if (await stat(prompts)) {
+    await rejectLinks(prompts);
+    for (const name of await fs.readdir(prompts)) {
+      const from = path.join(prompts, name);
+      const info = await stat(from);
+      if (!info?.isFile() || !name.endsWith(".md")) continue;
+      await validateTree(from);
+      entries.push({
+        from,
+        to: path.join(target, "prompts", name),
+        skill: false,
+      });
+    }
   }
   for (const name of ["LICENSE", "ATTRIBUTIONS.md"]) {
     const from = path.join(source, name);
