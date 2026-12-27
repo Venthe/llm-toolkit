@@ -23,12 +23,15 @@ agent framework, package manager, model registry, or orchestration platform.
 llm-toolkit/
 ├── agents/                 # Flat Markdown agent souls
 │   ├── README.md
-│   └── setup-concise-style.md
+│   ├── setup-concise-style.md
+│   └── storywriter.md
 ├── skills/                 # Agent Skills, organised by category
 │   ├── README.md
 │   └── <category>/<skill-name>/SKILL.md
 ├── mcp/                    # MCP server manifests and optional implementations
 │   └── README.md
+├── docs/                   # Supporting design records
+│   └── storywriter/
 ├── profiles.yaml           # Actual agent-centric compositions
 ├── profiles.example.yaml   # Illustrative profile schema
 ├── bin/llm-toolkit.js      # Installer CLI
@@ -60,7 +63,9 @@ expected standards of work.
 
 It does not declare models, tool permissions, skill dependencies, MCP servers,
 or runtime-specific configuration. Those concerns belong to profiles and
-deployment adapters. See [`agents/README.md`](agents/README.md).
+deployment adapters. See [`agents/README.md`](agents/README.md). Supporting
+design records, such as `docs/storywriter/`, remain documentation and are not
+part of agent souls or runtime deployment.
 
 ## Skills: reusable workflows and knowledge
 
@@ -170,8 +175,7 @@ The installer writes workspace-local installation state under
 the home directory. Other options include `--agent <key>` to select one entry,
 `--runtime <name>` (currently `agents`), `--dry-run`, and `--copy` to copy
 managed skills instead of linking them. For a direct local run, use
-`node bin/llm-toolkit.js install --profile default --mode default --target /path/to/project`
-.
+`node bin/llm-toolkit.js install --profile default --mode default --target /path/to/project`.
 
 Installed resources are placed under the target's `.agents/` directory:
 
