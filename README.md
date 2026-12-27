@@ -34,7 +34,7 @@ llm-toolkit/
 │   └── storywriter/
 ├── profiles.yaml           # Actual agent-centric compositions
 ├── profiles.example.yaml   # Illustrative profile schema
-├── bin/llm-toolkit.js      # Installer CLI
+├── install.js              # Installer entry point and CLI implementation
 ├── tests/installer.test.js # Installer regression tests
 ├── AGENTS.md               # Guidance for agents working on this repository
 ├── ATTRIBUTIONS.md         # Third-party licenses and attributions
@@ -175,7 +175,7 @@ The installer writes workspace-local installation state under
 the home directory. Other options include `--agent <key>` to select one entry,
 `--runtime <name>` (currently `agents`), `--dry-run`, and `--copy` to copy
 managed skills instead of linking them. For a direct local run, use
-`node bin/llm-toolkit.js install --profile default --mode default --target /path/to/project`.
+`node install.js install --profile default --mode default --target /path/to/project`.
 
 Installed resources are placed under the target's `.agents/` directory:
 

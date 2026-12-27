@@ -4,10 +4,10 @@
   "description": "Compose and deploy agents, skills, and MCP servers into a project",
   "type": "module",
   "bin": {
-    "llm-toolkit": "bin/llm-toolkit.js"
+    "llm-toolkit": "install.js"
   },
   "files": [
-    "bin/",
+    "install.js",
     "agents/",
     "skills/",
     "mcp/",

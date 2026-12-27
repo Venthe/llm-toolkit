@@ -812,7 +812,7 @@ export async function manage(
   return { count: actions.length, actions, warnings, dryRun };
 }
 
-async function main() {
+export async function main() {
   const { values, positionals } = parseArgs({
     options: {
       target: { type: "string" },

@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { manage } from "../bin/llm-toolkit.js";
+import { fileURLToPath } from "node:url";
+import { manage } from "../install.js";
 
 const profiles = `profiles:
   default:
@@ -70,6 +72,15 @@ async function fixture(t) {
   await fs.writeFile(path.join(source, "ATTRIBUTIONS.md"), "attributions");
   return { source, target, root, installed };
 }
+
+test("install.js runs the installer CLI", () => {
+  const output = execFileSync(
+    process.execPath,
+    [fileURLToPath(new URL("../install.js", import.meta.url)), "--help"],
+    { encoding: "utf8" },
+  );
+  assert.match(output, /Usage: llm-toolkit/);
+});
 
 test("install deploys a profile with linked skills, agent, MCP config, and manifest", async (t) => {
   const { source, target, installed } = await fixture(t);
