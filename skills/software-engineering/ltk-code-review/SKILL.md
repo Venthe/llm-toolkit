@@ -1,114 +1,140 @@
 ---
 name: ltk-code-review
-description: >-
-  Review a worktree, commit, or component for correctness, domain integrity,
-  public API design, architecture, maintainability, and test confidence. Use
-  for code-review tasks; do not use for implementing or debugging changes.
+description: Coordinate an evidence-based review of repository changes for correctness, domain integrity, public API design, architecture, reliability, security, and test confidence. Use for code review; delegate focused investigations when appropriate.
 ---
 
-# Code review
+# Code review orchestration
 
-Conduct an evidence-based review of code changes. This skill defines the review
-workflow and finding standard. The agent soul defines the reviewer's priorities;
-the software-development references provide detailed design heuristics.
+This skill defines the lead review workflow. The `code-reviewer` soul defines
+the reviewer's priorities; specialist skills provide focused methods; shared
+software-development and software-testing skills provide engineering guidance.
 
-## Scope and evidence
+## Evidence boundary
 
-1. Establish the exact review target and baseline. For Git work, follow
-   [review target selection](../ltk-git-version-control/references/review-targets.md).
-   Read the commit message for the target commit.
-2. Review code and its commit message. The code defines actual behavior; the
-   commit message communicates intent. Tests, build configuration, and other
-   executable repository files are code evidence.
-3. Do not inspect or rely on PR descriptions, tickets, external issue trackers,
-   chat, or external documentation. They are not sources of expected behavior
-   for this review.
-4. Use this evidence hierarchy: code, comments, repository documentation.
-   Comments and documentation may help explain a design but do not override the
-   behavior expressed by code.
-5. Inspect the changed code, relevant callers and collaborators, public module
-   APIs, tests, and configuration from the reviewed revision. If expected
-   behavior remains unclear, report the uncertainty rather than inventing
-   requirements.
+The authoritative inputs are repository code at the reviewed revision and the
+commit message. Code establishes actual behaviour; the commit message states
+claimed intent. Do not use PR descriptions, tickets, issue trackers, external
+documentation, web pages, chat, or other outside material to establish expected
+behaviour. A PR may supply Git base/head identifiers to obtain a diff; its prose
+is not evidence.
 
-## Review workflow
+Use this in-repository hierarchy: code, comments, documentation. Tests, build
+files, configuration, migrations, and executable scripts are code evidence.
+Comments can explain rationale or constraints but cannot override
+implementation. Repository documentation is secondary context only.
 
-1. **Establish the change.** Identify the reviewed revision, baseline, changed
-   files, commit message, and any untracked files included in a worktree review.
-2. **Trace behavior.** Follow the changed path through its callers,
-   collaborators, state transitions, and error handling. Check boundary
-   conditions, invalid input, authorization, data integrity, and concurrency
-   where relevant.
-3. **Understand the domain.** Identify the domain/subdomain concepts and
-   language visible in the code. Check whether responsibilities and invariants
-   live with the concepts that own them.
-4. **Review public APIs first.** Read module-level public APIs as a caller
-   would. They should express a high-level domain journey and hide framework,
-   persistence, transport, and orchestration details behind meaningful
-   operations. A public API that cannot communicate that journey is a blocker,
-   even if its implementation works.
-5. **Review architecture.** Read
-   [architecture guidance](../ltk-software-development/references/architecture.md)
-   when a change crosses modules, domains, or external mechanisms. Review domain
-   boundaries, dependency direction, and whether the codebase structure
-   communicates its purpose.
-6. **Review implementation quality.** Read
-   [pragmatic clean-code guidance](../ltk-software-development/references/clean-code.md)
-   and
-   [object-oriented design guidance](../ltk-software-development/references/oop.md)
-   when relevant. Use [the Clean Code mapping](references/clean-code-mapping.md)
-   to apply the user's interpretation rather than copying the book's examples or
-   rigid prescriptions.
-7. **Review tests.** Read [software testing](../ltk-software-testing/SKILL.md)
-   and its
-   [test design guidance](../ltk-software-testing/references/test-design.md).
-   Every behavior-bearing change needs meaningful test evidence. Check whether a
-   realistic regression would fail the tests and whether important domain
-   outcomes are exercised through public boundaries.
-8. **Verify when safe.** Run focused, non-destructive tests by default when the
-   environment permits. Do not run tests that mutate shared services, destroy
-   data, deploy, or change user state. When execution is not safe or possible,
-   report the unverified scope.
-9. **Report findings.** Use
-   [review reporting](../ltk-software-development/references/reviewing.md). Lead
-   with actionable findings, order them by impact, include precise locations and
-   consequences, and separate blockers from observations.
+Do not invent requirements. If code and commit message do not establish an
+intended contract, report uncertainty.
 
-## Finding severity
+## Workflow
 
-Use severity to communicate consequences, not stylistic disagreement.
+1. **Establish scope.** Identify the exact revision, base, commit message,
+   changed files, relevant untracked files, and comparison scope. Use the
+   repository's version-control skill for root commits, merge commits, missing
+   ancestry, and worktree targeting.
+2. **Validate the change.** Run `ltk-change-validation` to compare the commit's
+   claimed purpose with the actual changeset and account for every changed file.
+3. **Build a domain map.** From code and tests, identify affected modules,
+   domain concepts, public APIs, state transitions, and dependencies. Do not use
+   PR or ticket context.
+4. **Read public APIs first.** Determine whether the caller can express a
+   high-level domain journey without assembling persistence, framework,
+   transport, or low-level orchestration steps. A public module API that does
+   not express its domain purpose is a blocker.
+5. **Trace actual behaviour.** Inspect the complete relevant diff and follow
+   callers, collaborators, data flow, side effects, errors, persistence,
+   transactions, events, and resource lifecycle. Consider edge cases,
+   authorization, concurrency, compatibility, and performance where relevant.
+6. **Assess design.** Apply the shared architecture, domain-model, clean-code,
+   OOP and patterns guidance, including
+   [the Clean Code mapping](references/clean-code-mapping.md). Prefer domain
+   language, explicit responsibilities, rich domain behaviour,
+   intention-revealing contracts, and deliberate pattern use. Report
+   technical-layer organization as an observation unless it demonstrably harms
+   boundaries or changeability.
+7. **Assess tests.** Inspect whether behavior-bearing changes have meaningful
+   tests of observable contracts, invariants, boundaries, and failure cases.
+   Test existence is not proof of quality. Run relevant safe, non-destructive
+   tests and checks when available and authorized by the review task. Do not run
+   destructive fixtures, mutate shared services, deploy, or change user data.
+8. **Delegate selectively.** Invoke independent specialist agents when their
+   perspective or isolated context adds value:
+   - `security-reviewer` for trust boundaries, authentication, authorization,
+     untrusted inputs, sensitive data, secrets, serialization, file/process
+     access, or security-sensitive dependencies.
+   - `silent-failure-hunter` for retries, fallbacks, external calls,
+     asynchronous work, persistence, transactions, events, cancellation,
+     lifecycle, or complex error handling.
+   - `domain-model-reviewer` for domain types, invariants, aggregates,
+     lifecycles, bounded contexts, module APIs, or persistence/domain
+     boundaries.
+   Parallelise independent investigations for substantial changes. Avoid
+   dispatching every specialist for every small change.
+9. **Fallback when delegation is unavailable.** Load the relevant specialist
+   skill one at a time and perform the investigation sequentially. Do not claim
+   independent review or context isolation when the runtime only loads skills
+   into the same agent context.
+10. **Verify specialist findings.** Treat specialist outputs as candidates.
+    Reopen the referenced code and independently confirm location, reachability,
+    consequence, change attribution, and severity. Check whether another
+    mechanism already prevents the issue. Deduplicate findings.
+11. **Report.** Produce one consolidated review. Findings come first, ordered by
+    severity. Put non-blocking architecture observations in a separate section.
+    State tests/checks actually executed and material unverified areas.
 
-- **Blocker:** A correctness, security, data-integrity, or domain-invariant
-  defect; a public module API that fails to express its domain journey; or
-  behavior-bearing changes without meaningful test evidence.
-- **Major:** A substantial architectural or design problem that creates material
-  coupling, leaks technical mechanisms into domain policy, weakens domain
-  separation, or makes important behavior difficult to reason about or safely
-  change.
-- **Minor:** A localized clarity, naming, responsibility, or maintainability
-  issue with limited impact.
-- **Observation:** A non-blocking architectural direction or trade-off worth
-  recording. Technical-layer directory organization belongs here unless it
-  demonstrably harms domain boundaries or changeability.
+## Change coverage ledger
 
-A finding must identify the location, observed condition, concrete consequence,
-and confidence. Do not report a theoretical smell without showing how it affects
-this code. Do not duplicate one underlying problem across multiple findings.
+Account for every changed path. A compact ledger is sufficient:
+
+| Changed path | Kind | Review status | Reason if excluded |
+| --- | --- | --- | --- |
+
+Review production code, tests, migrations, configuration, build/lock files,
+scripts, and generated artefacts according to their effect. Do not silently skip
+a file because it is generated or unfamiliar. A generated file may be excluded
+from semantic review only after identifying its source and why the generated
+output itself presents no separate risk.
+
+## Specialist result contract
+
+Ask each specialist to return:
+
+- Finding and precise file/location.
+- Direct code evidence.
+- Reachable triggering scenario.
+- Concrete technical or business consequence.
+- Severity and confidence.
+- Recommended direction, without unnecessary implementation prescription.
+
+Specialists must not use PR descriptions, tickets, or external documentation.
+They must distinguish confirmed defects from hardening observations.
+
+## Final severity
+
+- **Blocker:** Confirmed correctness, security, data-integrity, or
+  domain-invariant defect that prevents safe acceptance; a public module API
+  that fails to express a coherent domain journey; or behavior-bearing changes
+  with no meaningful test evidence.
+- **Major:** Material failure-path, reliability, architectural, or design
+  problem with a concrete consequence.
+- **Minor:** Localized clarity, naming, responsibility, or maintainability
+  problem with limited impact.
+- **Observation:** Non-blocking architectural direction or trade-off.
+  Technical-layer layout alone belongs here.
+
+Do not use severity to express stylistic preference. For every finding, identify
+the condition, evidence, reachable scenario, consequence, and correction
+direction. Report confidence honestly.
 
 ## Review boundaries
 
-- Review only; do not fix, refactor, stage, commit, reset, switch branches, or
-  update snapshots.
-- Do not use PR/ticket descriptions or external documentation to
-  reverse-engineer intent.
-- Do not treat a test's existence as proof of coverage or a passing test as
-  proof that the test expresses the right behavior.
-- Do not require TDD, a specific number of assertions, a coverage percentage, a
-  fixed number of layers, or an interface for every dependency.
-- Do not fail a review for a technical-layer package layout alone. Report it as
-  an observation and explain whether domain separation is actually harmed.
-- Do not criticize explicit language or framework conventions, such as Java
-  `Impl` naming or framework-mandated directory structures, merely for being
-  technical.
-- If a check cannot be run, state exactly what was inspected, what was executed,
-  and what remains unverified.
+- Inspection by default; do not modify, stage, commit, reset, switch branches,
+  or update snapshots.
+- Safe, focused verification is expected when available; follow task constraints
+  and the software-testing skill. Report checks not run.
+- Do not require TDD, arbitrary coverage percentages, fixed class/function
+  sizes, a fixed layer count, or an interface for every dependency.
+- Do not flag conventional Java `Impl` names or framework-mandated layouts by
+  themselves.
+- Do not manufacture findings. If no actionable issue is established, say so
+  plainly.

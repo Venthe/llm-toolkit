@@ -27,7 +27,31 @@ profiles:
     soul: agents/code-reviewer.md
     skills:
       - software-engineering/ltk-code-review
+      - software-engineering/ltk-change-validation
       - software-engineering/ltk-software-development
       - software-engineering/ltk-software-testing
       - software-engineering/ltk-git-version-control
+      - software-engineering/ltk-security-review
+      - software-engineering/ltk-silent-failure-hunter
+      - software-engineering/ltk-domain-model-review
+    mcp: []
+
+  security-reviewer:
+    soul: agents/security-reviewer.md
+    skills:
+      - software-engineering/ltk-security-review
+    mcp: []
+
+  silent-failure-hunter:
+    soul: agents/silent-failure-hunter.md
+    skills:
+      - software-engineering/ltk-silent-failure-hunter
+    mcp: []
+
+  domain-model-reviewer:
+    soul: agents/domain-model-reviewer.md
+    skills:
+      - software-engineering/ltk-domain-model-review
+      - software-engineering/ltk-software-development
+      - software-engineering/ltk-software-testing
     mcp: []

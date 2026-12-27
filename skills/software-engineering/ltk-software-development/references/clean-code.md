@@ -14,10 +14,10 @@ meaningless distinctions, disinformation, encodings, mental mapping, puns, and
 gratuitous context already available from packages or IDE tooling.
 
 Name methods as operations/messages that communicate what an object or module
-does. Prefer purpose-revealing factories over generic construction when the
-creation intent matters. Public consumers should depend on a capability or
-domain concept rather than implementation labels. Respect explicit conventions
-such as Java `Impl` naming.
+does. Prefer purpose-revealing factories over generic construction when creation
+intent matters. Public consumers should depend on a capability or domain concept
+rather than implementation labels. Respect explicit conventions such as Java
+`Impl` naming.
 
 ## Abstraction and function design
 
@@ -63,7 +63,7 @@ or output arguments that conceal data flow.
 Apply Command-Query Separation where useful: queries report information without
 mutation; commands change state without also returning unrelated domain data. A
 deliberate exception should have a clear contract. Do not infer that every
-application needs architectural CQRS.
+system needs architectural CQRS.
 
 ## Cohesion, coupling, and DRY
 
@@ -73,7 +73,7 @@ feature envy, data shuttling without behavior, temporal coupling, transitive
 navigation, and dependencies on volatile implementation details.
 
 DRY means one source of truth for knowledge. Similar text is not enough to prove
-duplicated knowledge. Ask whether the fragments express the same rule and should
+duplicated knowledge. Ask whether fragments express the same rule and should
 change together. Keep coincidentally similar behavior separate when independent
 evolution is legitimate; do not introduce a wrong abstraction to remove visual
 duplication.
@@ -93,8 +93,8 @@ solely because they contain chained calls.
 ## Errors and absence
 
 Represent expected business outcomes with a `Result` or comparable algebraic
-type when supported by the language and project conventions. Reserve exceptions
-for exceptional failures. Follow established language idioms; Java projects may
+type when supported by language and project conventions. Reserve exceptions for
+exceptional failures. Follow established language idioms; Java projects may
 conventionally express failures through exceptions. Do not turn either approach
 into a universal rule.
 

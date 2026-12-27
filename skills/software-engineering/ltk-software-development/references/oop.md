@@ -17,8 +17,12 @@ remain appropriate when they express the problem more directly.
 - Keep application orchestration distinct from domain behavior. Application
   services coordinate a use case; they should not become procedural containers
   for all domain rules.
-- Keep transport and persistence DTOs distinct from domain objects when their
+- Keep transport and persistence DTOs distinct from domain objects when
   contracts or lifecycles differ. A DTO is allowed to be a data structure.
+- Rich domain objects own cohesive rules and behaviour. Avoid anemic models when
+  services manipulate passive state that should be protected by the object
+  itself; avoid forcing behaviour onto objects when a domain service or
+  functional operation is clearer.
 
 ## Interfaces and public contracts
 
@@ -26,8 +30,8 @@ remain appropriate when they express the problem more directly.
   fact that the language calls them interfaces. Avoid encoding `I` or
   `Interface` in a public contract merely to expose implementation mechanics.
 - An implementation name such as `OrderServiceImpl` is acceptable when it
-  follows the language or framework convention. The public consumer-facing
-  contract should remain the domain capability, such as `OrderService` .
+  follows language or framework convention. The public consumer-facing contract
+  should remain the domain capability, such as `OrderService` .
 - Define interfaces around client-relevant operations and stable boundaries. Do
   not expose implementation methods merely to mirror a concrete class.
 - A module's public API should compose the domain journey and hide internal
@@ -40,7 +44,7 @@ remain appropriate when they express the problem more directly.
 
 - Prefer pure functions for deterministic calculations and transformations.
 - Stateful domain commands are legitimate. Make mutation explicit, local, and
-  guarded by the invariants of the owning object or aggregate.
+  guarded by invariants of the owning object or aggregate.
 - Queries should not mutate state. Commands should communicate their effects and
   avoid output arguments or hidden I/O.
 - State preconditions, postconditions, and invariants through types and
@@ -64,8 +68,8 @@ spread throughout the system.
 ## Design patterns as vocabulary
 
 Patterns from GoF, Enterprise Integration Patterns, and Patterns of Enterprise
-Application Architecture are useful because their names communicate a known
-intent and trade-off.
+Application Architecture are useful because their names communicate known intent
+and trade-offs.
 
 - Recognize and name a pattern when its problem, context, forces, and structure
   genuinely match.
@@ -78,6 +82,10 @@ intent and trade-off.
 - For persistence, assess whether Repository, Data Mapper, Active Record, Unit
   of Work, or Gateway provides a meaningful boundary. Do not treat any one
   pattern as universally correct.
+- For integration/reliability, recognise patterns such as Idempotent Receiver,
+  Outbox, Inbox, Saga, Process Manager, and Publish-Subscribe when their intent
+  matches. Do not introduce their machinery without an actual consistency or
+  integration problem.
 
 ## Review questions
 

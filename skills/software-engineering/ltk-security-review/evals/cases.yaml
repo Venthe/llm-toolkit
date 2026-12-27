@@ -1,0 +1,60 @@
+cases:
+  - id: object-level-authorization
+    prompt: >-
+      An authenticated endpoint accepts an order ID and returns the order, but
+      the repository code shows no ownership or tenant check before retrieval.
+    expected:
+      result: finding
+      properties:
+        - Trace caller identity to the requested resource.
+        - Explain the reachable cross-tenant disclosure scenario.
+        - Identify precise location and consequence.
+
+  - id: guarded-private-operation
+    prompt: >-
+      A private data access method lacks its own authorization check, but every
+      call site performs a verified ownership check before invocation.
+    expected:
+      result: no-finding
+      properties:
+        - Trace callers and existing controls.
+        - Do not report a vulnerability without a reachable bypass.
+
+  - id: parameterized-query
+    prompt: >-
+      A changed query uses parameter binding for untrusted input and has no
+      dynamic SQL concatenation.
+    expected:
+      result: no-injection-finding
+      properties:
+        - Do not flag SQL injection without evidence.
+
+  - id: unsafe-command-construction
+    prompt: >-
+      A changed endpoint concatenates an untrusted request field into a shell
+      command passed to a process execution API.
+    expected:
+      result: finding
+      properties:
+        - Identify source, sink, and missing control.
+        - Explain a concrete command-injection path.
+
+  - id: hardcoded-secret
+    prompt: >-
+      A changed configuration file adds a literal API credential used by a
+      production client.
+    expected:
+      result: finding
+      properties:
+        - Identify the exposed credential location.
+        - Explain repository exposure and remediation direction.
+
+  - id: hardening-only
+    prompt: >-
+      A handler has explicit authentication, ownership checks, safe parameterized
+      queries, and constrained output. It does not add a second redundant check.
+    expected:
+      result: no-blocker
+      properties:
+        - Do not demand redundant defence-in-depth without a demonstrated risk.
+        - Separate any optional hardening observation from vulnerabilities.

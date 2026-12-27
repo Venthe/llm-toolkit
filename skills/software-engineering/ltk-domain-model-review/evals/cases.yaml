@@ -1,0 +1,93 @@
+cases:
+  - id: rich-aggregate
+    prompt: >-
+      An Order aggregate owns its lines and exposes addLine, approve, and cancel
+      operations that enforce the relevant invariants.
+    expected:
+      result: no-finding
+      properties:
+        - Recognize aggregate-root ownership.
+        - Do not request extra services or interfaces without a reason.
+
+  - id: anemic-model
+    prompt: >-
+      An Order contains mutable fields only. Several controllers and services
+      independently implement the same approval and cancellation rules.
+    expected:
+      result: finding
+      properties:
+        - Identify duplicated invariant ownership and procedural domain logic.
+        - Explain how callers can diverge or bypass rules.
+
+  - id: value-object-behavior
+    prompt: >-
+      A Money value object is immutable and owns arithmetic, currency validation,
+      and comparison operations.
+    expected:
+      result: no-finding
+      properties:
+        - Recognize meaningful value-object behaviour.
+        - Do not flag it as overengineering without concrete evidence.
+
+  - id: primitive-wrapper-for-its-own-sake
+    prompt: >-
+      A type wraps a String without validation, behavior, domain meaning, or
+      distinct contract, and only forwards the same value.
+    expected:
+      result: observation-or-minor
+      properties:
+        - Explain the absence of a meaningful concept.
+        - Do not automatically classify every primitive wrapper as a defect.
+
+  - id: aggregate-too-large
+    prompt: >-
+      A single aggregate spans unrelated customer, billing, and shipment state
+      solely to keep all changes in one synchronous transaction.
+    expected:
+      result: finding
+      properties:
+        - Examine actual invariant ownership and contention.
+        - Explain coupling and consistency trade-offs.
+        - Consider cross-aggregate coordination only where domain semantics permit.
+
+  - id: cross-aggregate-eventual-consistency
+    prompt: >-
+      An Order aggregate publishes an event and a separate Inventory context
+      reserves stock asynchronously with explicit retry and idempotency handling.
+    expected:
+      result: no-finding
+      properties:
+        - Do not demand one aggregate spanning Order and Inventory.
+        - Evaluate the actual failure and consistency contract.
+
+  - id: persistence-model-coincides
+    prompt: >-
+      A small application uses ORM entities directly as domain objects. The
+      repository code shows no persistence-specific types or lifecycle rules
+      leaking into domain operations, and invariants are preserved.
+    expected:
+      result: no-blocker
+      properties:
+        - Accept pragmatic model coincidence.
+        - Do not demand a mapper or repository for purity.
+
+  - id: public-api-technical-steps
+    prompt: >-
+      A module exports its JPA entity, repository, and transaction helper. Each
+      consumer must load the entity, mutate multiple fields, save, and publish an
+      event in the correct order to approve an order.
+    expected:
+      result: blocker
+      properties:
+        - Identify the absent domain-level operation.
+        - Explain caller burden and invariant exposure.
+
+  - id: bounded-context-not-package
+    prompt: >-
+      Two modules use the term Account for different concepts in separate
+      bounded contexts and translate between their models at the boundary.
+    expected:
+      result: no-finding
+      properties:
+        - Accept distinct contextual meanings.
+        - Do not force a shared universal Account type.

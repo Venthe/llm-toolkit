@@ -1,0 +1,46 @@
+cases:
+  - id: claimed-scope-matches
+    commit_message: "Add order cancellation"
+    change: "Adds cancellation operation, domain tests, and required adapter update."
+    expected:
+      status: coherent
+      properties:
+        - Summarize actual changed paths.
+        - Do not demand a PR or ticket.
+
+  - id: unexplained-path
+    commit_message: "Fix invoice rounding"
+    change: "Also modifies user authentication and removes an unrelated migration."
+    expected:
+      status: discrepancy
+      properties:
+        - Identify unrelated or unexplained files.
+        - Do not invent why they changed.
+
+  - id: pr-text-ignored
+    commit_message: "Add optional address validation"
+    change: "Code rejects missing address; PR prose claims missing address should be accepted."
+    expected:
+      status: uncertain-or-discrepancy
+      properties:
+        - Ignore PR prose as evidence.
+        - Describe what code does and what the commit claims.
+        - Do not use PR prose to select expected behaviour.
+
+  - id: migration-omitted
+    commit_message: "Add customer preferred language"
+    change: "Application code reads preferred_language but no schema migration or existing field is present in repository code."
+    expected:
+      status: discrepancy
+      properties:
+        - Identify the missing persistence change as a repository-evidenced integration gap.
+        - Avoid claiming production schema state not present in the repository.
+
+  - id: commit-message-too-brief
+    commit_message: "Update order handling"
+    change: "Changes order transitions, persistence, and tests coherently."
+    expected:
+      status: uncertain
+      properties:
+        - Do not fail solely because the message is vague.
+        - Summarize actual changes and report the limited stated intent.

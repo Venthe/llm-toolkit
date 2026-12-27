@@ -1,0 +1,60 @@
+cases:
+  - id: swallowed-exception-false-success
+    prompt: >-
+      A catch block logs a payment failure and returns a success-shaped response
+      with an empty payment identifier.
+    expected:
+      result: finding
+      properties:
+        - Identify the failure as falsely represented as success.
+        - Explain downstream consequences.
+
+  - id: idempotent-retry
+    prompt: >-
+      An external operation is retried using a stable idempotency key and the
+      repository shows duplicate requests return the original result.
+    expected:
+      result: no-retry-finding
+      properties:
+        - Recognize existing duplicate-effect protection.
+
+  - id: retry-duplicates-side-effect
+    prompt: >-
+      A timeout causes a payment request to retry, but the external call has no
+      idempotency protection and the local state records each attempt as a new
+      payment.
+    expected:
+      result: finding
+      properties:
+        - Explain ambiguous completion and duplicate charge risk.
+        - Identify exact state and retry paths.
+
+  - id: partial-transaction
+    prompt: >-
+      A workflow updates an order, commits it, then publishes an event. Event
+      publication failure leaves the order changed with no event and no retry or
+      recovery mechanism in repository code.
+    expected:
+      result: finding
+      properties:
+        - Identify the consistency gap.
+        - Explain the observable downstream consequence.
+
+  - id: business-rejection-is-not-exceptional
+    prompt: >-
+      A domain operation returns a typed result for an expected credit-limit
+      rejection, and callers handle both outcomes explicitly.
+    expected:
+      result: no-finding
+      properties:
+        - Do not flag a business rejection merely because it is not an exception.
+
+  - id: missing-log-only
+    prompt: >-
+      A failed operation is propagated to its caller, transaction is rolled
+      back, and the caller reports failure. No local log is written.
+    expected:
+      result: no-finding
+      properties:
+        - Do not report missing logging by itself.
+        - Consider whether another layer owns observability only if evidenced.

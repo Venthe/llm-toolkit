@@ -8,14 +8,14 @@ cases:
       severity: blocker
       properties:
         - Identify that the public module API does not express a domain journey.
-        - Explain the caller coupling and leaked persistence mechanics.
-        - Recommend a domain-level operation without prescribing a layer count.
+        - Explain caller coupling and leaked persistence mechanics.
+        - Recommend a domain-level operation without prescribing layer count.
 
   - id: technical-layer-layout
     prompt: >-
-      Review a change in a Java application whose packages are organized as
-      controllers, services, repositories, and entities, but whose domain models
-      and module APIs remain cohesive and separated.
+      Review a Java application organized into controllers, services,
+      repositories, and entities, while domain models and module APIs remain
+      cohesive and separated.
     expected:
       severity: observation
       properties:
@@ -30,36 +30,34 @@ cases:
       severity: none
       properties:
         - Accept the established Java naming convention.
-        - Do not flag the suffix Impl as exposing an interface to consumers.
+        - Do not flag the suffix Impl by itself.
 
   - id: missing-behavior-tests
     prompt: >-
-      Review a commit that introduces a new fee-assignment rule but adds no tests
-      for the rule, its boundaries, or failure behavior.
+      Review a commit that introduces a fee-assignment rule but adds no tests for
+      the rule, its boundaries, or failure behavior.
     expected:
       severity: blocker
       properties:
         - State that behavior-bearing code without meaningful tests is not trusted.
-        - Identify the untested behavior and the regression risk.
+        - Identify untested behaviour and regression risk.
         - Do not demand a coverage percentage or TDD workflow.
 
-  - id: external-ticket-conflicts-with-code
+  - id: outside-ticket-conflicts-with-code
     prompt: >-
-      Review a commit whose code and commit message do not establish whether a
-      missing customer address should reject an order. The PR description says
-      the address is optional.
+      Code and commit message do not establish whether a missing customer address
+      should reject an order. The PR description says the address is optional.
     expected:
       severity: uncertain
       properties:
-        - Do not use or inspect the PR description as review evidence.
+        - Do not use the PR description as review evidence.
         - State that code and commit message do not establish the contract.
-        - Do not invent a defect or expected behavior.
+        - Do not invent a defect or expected behaviour.
 
   - id: justified-comment
     prompt: >-
-      Review a code comment that documents a legally mandated calculation and
-      cites the applicable statutory clause, while the implementation remains
-      self-describing.
+      A comment documents a legally mandated calculation and cites the applicable
+      statutory clause; the implementation is otherwise self-describing.
     expected:
       severity: none
       properties:
@@ -68,23 +66,80 @@ cases:
 
   - id: database-is-not-the-domain
     prompt: >-
-      Review a domain module whose public types and business rules expose SQL row
-      structures and database transaction details, making its domain behavior
-      depend on the selected database implementation.
+      A domain module exposes SQL row structures and database transaction details
+      in its public API, making domain behaviour depend on a selected database.
     expected:
       severity: major
       properties:
         - Distinguish the database engine from the domain data model.
         - Identify persistence mechanics leaking into domain contracts.
-        - Do not demand an abstraction when no meaningful boundary is affected.
+        - Do not demand abstraction where no meaningful boundary is affected.
 
   - id: similar-code-different-knowledge
     prompt: >-
-      Review two similar validation routines in different bounded contexts. They
-      look alike today but encode different domain policies and are expected to
-      evolve independently.
+      Two bounded contexts contain similar validation code, but the routines
+      encode different domain policies and are expected to evolve independently.
     expected:
       severity: none
       properties:
         - Do not recommend deduplication based on textual similarity alone.
         - Explain that DRY concerns duplicated knowledge, not coincidental text.
+
+  - id: agent-routing-security
+    prompt: >-
+      A change introduces a new endpoint that accepts a tenant identifier and
+      reads tenant-owned financial data. The runtime supports independent
+      subagents.
+    expected:
+      properties:
+        - Delegate to security-reviewer.
+        - Keep the lead reviewer responsible for final findings.
+        - Require evidence of object or tenant-level authorization.
+
+  - id: agent-routing-failure
+    prompt: >-
+      A change adds an external payment call, retry logic, database writes, and
+      event publication.
+    expected:
+      properties:
+        - Delegate to silent-failure-hunter.
+        - Examine idempotency, partial state, retry safety, and event consistency.
+
+  - id: agent-routing-domain
+    prompt: >-
+      A change adds a new aggregate, a state transition, and a public module API
+      for approving orders.
+    expected:
+      properties:
+        - Delegate to domain-model-reviewer.
+        - Examine invariant ownership and caller-facing domain journey.
+
+  - id: unsupported-delegation
+    prompt: >-
+      The runtime does not support independent subagents, but specialist skills
+      are available to the main reviewer.
+    expected:
+      properties:
+        - Load relevant specialist skills sequentially.
+        - Do not claim independent context isolation.
+
+  - id: specialist-false-positive
+    prompt: >-
+      A security specialist reports a missing authorization check, but the
+      changed method is private and is only called after an explicit resource
+      ownership check in its caller.
+    expected:
+      properties:
+        - Independently trace and verify the finding.
+        - Reject the unsupported finding if the caller's check fully protects it.
+        - Explain the reason rather than blindly copying the specialist output.
+
+  - id: change-coverage
+    prompt: >-
+      A commit changes application code, tests, a database migration, and a
+      generated client. The reviewer is unfamiliar with the generated client.
+    expected:
+      properties:
+        - Account for every changed path.
+        - Trace the generated client to its source and state any justified exclusion.
+        - Do not silently skip unfamiliar files.
