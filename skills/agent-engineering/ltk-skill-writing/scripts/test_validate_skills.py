@@ -49,6 +49,20 @@ class SkillValidationTests(unittest.TestCase):
                 path = self.skill(frontmatter=metadata)
                 self.assertTrue(validate(path)[0])
 
+    def test_entrypoint_length_warning_and_exception(self):
+        body = "\n".join(f"Line {index}" for index in range(505))
+        path = self.skill(body=body)
+        errors, warnings, _ = validate(path)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("exceeds 500 lines" in warning for warning in warnings))
+        (path / "SKILL.md").write_text(
+            "---\nname: example\ndescription: Perform an example task.\n"
+            'metadata:\n  entrypoint-length-exception: "Kept as one ordered checklist."\n'
+            "---\n\n" + body,
+            encoding="utf-8",
+        )
+        self.assertEqual(validate(path), ([], [], 1))
+
     def test_broken_link_is_reported(self):
         self.skill(body="Read [missing](references/missing.md).")
         errors, _, _ = validate(self.root)

@@ -6,7 +6,9 @@ UTF-8, parses YAML with PyYAML's safe loader, rejects duplicate keys and
 unsupported metadata fields, validates names, field types, and documented
 length limits, and reports duplicate skill names across categories. It reports
 an error for missing or empty skill instructions. More than 500 entrypoint
-lines produces a warning, not a format error. The length guidance is not a
+lines produces a warning, not a format error, unless the skill metadata
+declares a nonempty `entrypoint-length-exception` string explaining why the
+entrypoint is intentionally kept monolithic. The length guidance is not a
 target.
 
 It checks relative file targets in ordinary inline Markdown links and reference

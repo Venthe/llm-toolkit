@@ -104,15 +104,22 @@ def validate_metadata(path, text, errors, warnings):
             errors.append(f"{path}: {field} must be a nonempty string")
         elif limit and len(value) > limit:
             errors.append(f"{path}: {field} exceeds {limit} characters")
-    if "metadata" in data:
-        metadata = data["metadata"]
-        if not isinstance(metadata, dict) or not all(
+    metadata = data.get("metadata")
+    if "metadata" in data and (
+        not isinstance(metadata, dict)
+        or not all(
             isinstance(key, str) and isinstance(value, str) for key, value in metadata.items()
-        ):
-            errors.append(f"{path}: metadata must map string keys to string values")
+        )
+    ):
+        errors.append(f"{path}: metadata must map string keys to string values")
     if not text[match.end():].strip():
         errors.append(f"{path}: skill body is empty")
-    if len(text.splitlines()) > 500:
+    exception = None
+    if isinstance(metadata, dict):
+        value = metadata.get("entrypoint-length-exception")
+        if isinstance(value, str) and value.strip():
+            exception = value.strip()
+    if len(text.splitlines()) > 500 and exception is None:
         warnings.append(f"{path}: entrypoint exceeds 500 lines; consider conditional references")
 
 

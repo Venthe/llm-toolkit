@@ -9,6 +9,7 @@ metadata:
   original-author: "https://github.com/blader/humanizer"
   original-license: MIT
   original-version: "3.1.0"
+  entrypoint-length-exception: "Kept as one ordered pattern checklist for full-text rewrites."
 ---
 
 # Humanizer: remove AI writing patterns
