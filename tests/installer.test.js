@@ -703,6 +703,23 @@ test("duplicate skill names across categories are rejected", async (t) => {
   });
 });
 
+test("copy mode copies skill directories instead of linking them", async (t) => {
+  const { source, target } = await fixture(t);
+  await manage("install", source, target, {
+    profile: "default",
+    runtime: "codex",
+    copy: true,
+  });
+  const skill = path.join(target, ".agents/skills/example");
+  assert.equal((await fs.lstat(skill)).isSymbolicLink(), false);
+  assert.match(
+    await fs.readFile(path.join(skill, "SKILL.md"), "utf8"),
+    /name: example/,
+  );
+  await manage("remove", source, target, { runtime: "codex" });
+  await assert.rejects(fs.stat(skill), { code: "ENOENT" });
+});
+
 test("missing MCP manifest and invalid configuration fail cleanly", async (t) => {
   const missing = await fixture(t);
   await fs.rm(path.join(missing.source, "mcp/example/server.yaml"));

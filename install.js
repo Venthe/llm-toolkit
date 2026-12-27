@@ -7,6 +7,8 @@ import { parseArgs } from "node:util";
 import codexAdapter from "./installer/codex/index.js";
 import claudeAdapter from "./installer/claude/index.js";
 import opencodeAdapter from "./installer/opencode/index.js";
+import { removePath } from "./installer/shared.js";
+import { installSkill } from "./installer/skills.js";
 
 const ADAPTERS = {
   codex: codexAdapter,
@@ -607,14 +609,6 @@ async function loadMcpServer(source, name) {
   };
 }
 
-async function removePath(location) {
-  const info = await stat(location);
-  if (!info) return false;
-  if (info.isSymbolicLink()) await fs.unlink(location);
-  else await fs.rm(location, { recursive: true, force: true });
-  return true;
-}
-
 function relativePath(project, location) {
   return path.relative(project, location).split(path.sep).join("/");
 }
@@ -1067,15 +1061,7 @@ export async function manage(
 
   for (const skill of desiredSkills) {
     const to = path.join(locations.skillsDir, skill.name);
-    await fs.mkdir(path.dirname(to), { recursive: true });
-    await removePath(to);
-    if (copy) await fs.cp(skill.from, to, { recursive: true });
-    else
-      await fs.symlink(
-        skill.from,
-        to,
-        process.platform === "win32" ? "junction" : "dir",
-      );
+    await installSkill(skill.from, to, { copy });
     actions.push({ action: "install", kind: "skill", path: to });
   }
   for (const file of agentFiles) {

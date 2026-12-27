@@ -8,8 +8,12 @@ installer/
 ├── codex/
 ├── claude/
 ├── opencode/
+├── skills.js
 └── shared.js
 ```
+
+Shared skill deployment links or copies each skill directory individually via
+`installer/skills.js`.
 
 `install.js` is the entry point. `--runtime <codex|claude|opencode>` selects an
 adapter.

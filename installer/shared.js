@@ -1,3 +1,16 @@
+import * as fs from "node:fs/promises";
+
+export async function removePath(location) {
+  const info = await fs.lstat(location).catch((error) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!info) return false;
+  if (info.isSymbolicLink()) await fs.unlink(location);
+  else await fs.rm(location, { recursive: true, force: true });
+  return true;
+}
+
 export function tomlString(value) {
   return JSON.stringify(String(value));
 }
