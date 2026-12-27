@@ -73,13 +73,33 @@ async function fixture(t) {
   return { source, target, root, installed };
 }
 
-test("install.js runs the installer CLI", () => {
-  const output = execFileSync(
+test("install.js runs the installer CLI", async (t) => {
+  const installPath = fileURLToPath(new URL("../install.js", import.meta.url));
+  const output = execFileSync(process.execPath, [installPath, "--help"], {
+    encoding: "utf8",
+  });
+  assert.match(output, /Usage: llm-toolkit/);
+  const target = await fs.mkdtemp(path.join(os.tmpdir(), "toolkit-cli-"));
+  t.after(() => fs.rm(target, { recursive: true, force: true }));
+  const dryRun = execFileSync(
     process.execPath,
-    [fileURLToPath(new URL("../install.js", import.meta.url)), "--help"],
+    [
+      installPath,
+      "install",
+      "--profile",
+      "default",
+      "--mode",
+      "default",
+      "--target",
+      target,
+      "--dry-run",
+    ],
     { encoding: "utf8" },
   );
-  assert.match(output, /Usage: llm-toolkit/);
+  assert.match(dryRun, /install \(dry run\): \d+ entries/);
+  await assert.rejects(fs.stat(path.join(target, ".agents")), {
+    code: "ENOENT",
+  });
 });
 
 test("install deploys a profile with linked skills, agent, MCP config, and manifest", async (t) => {

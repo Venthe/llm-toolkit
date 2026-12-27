@@ -840,7 +840,7 @@ export async function main() {
     throw new Error("Specify either --target or --global, not both");
   if (values.copy && values.link)
     throw new Error("Specify either --copy or --link, not both");
-  const source = fileURLToPath(new URL("../", import.meta.url));
+  const source = path.dirname(fileURLToPath(import.meta.url));
   const project = values.global
     ? os.homedir()
     : path.resolve(values.target ?? process.cwd());
