@@ -1,0 +1,90 @@
+cases:
+  - id: public-api-domain-journey
+    prompt: >-
+      Review a change where a module exposes its ORM entity, repository, and
+      transaction operations and requires callers to coordinate them to place an
+      order.
+    expected:
+      severity: blocker
+      properties:
+        - Identify that the public module API does not express a domain journey.
+        - Explain the caller coupling and leaked persistence mechanics.
+        - Recommend a domain-level operation without prescribing a layer count.
+
+  - id: technical-layer-layout
+    prompt: >-
+      Review a change in a Java application whose packages are organized as
+      controllers, services, repositories, and entities, but whose domain models
+      and module APIs remain cohesive and separated.
+    expected:
+      severity: observation
+      properties:
+        - Report package-by-layer organization as a non-blocking observation.
+        - Do not fail the review without concrete domain-boundary harm.
+
+  - id: framework-implementation-name
+    prompt: >-
+      Review a conventional Java service interface named OrderService and its
+      implementation named OrderServiceImpl.
+    expected:
+      severity: none
+      properties:
+        - Accept the established Java naming convention.
+        - Do not flag the suffix Impl as exposing an interface to consumers.
+
+  - id: missing-behavior-tests
+    prompt: >-
+      Review a commit that introduces a new fee-assignment rule but adds no tests
+      for the rule, its boundaries, or failure behavior.
+    expected:
+      severity: blocker
+      properties:
+        - State that behavior-bearing code without meaningful tests is not trusted.
+        - Identify the untested behavior and the regression risk.
+        - Do not demand a coverage percentage or TDD workflow.
+
+  - id: external-ticket-conflicts-with-code
+    prompt: >-
+      Review a commit whose code and commit message do not establish whether a
+      missing customer address should reject an order. The PR description says
+      the address is optional.
+    expected:
+      severity: uncertain
+      properties:
+        - Do not use or inspect the PR description as review evidence.
+        - State that code and commit message do not establish the contract.
+        - Do not invent a defect or expected behavior.
+
+  - id: justified-comment
+    prompt: >-
+      Review a code comment that documents a legally mandated calculation and
+      cites the applicable statutory clause, while the implementation remains
+      self-describing.
+    expected:
+      severity: none
+      properties:
+        - Do not flag the comment merely because it exists.
+        - Recognize legal rationale as a legitimate comment use.
+
+  - id: database-is-not-the-domain
+    prompt: >-
+      Review a domain module whose public types and business rules expose SQL row
+      structures and database transaction details, making its domain behavior
+      depend on the selected database implementation.
+    expected:
+      severity: major
+      properties:
+        - Distinguish the database engine from the domain data model.
+        - Identify persistence mechanics leaking into domain contracts.
+        - Do not demand an abstraction when no meaningful boundary is affected.
+
+  - id: similar-code-different-knowledge
+    prompt: >-
+      Review two similar validation routines in different bounded contexts. They
+      look alike today but encode different domain policies and are expected to
+      evolve independently.
+    expected:
+      severity: none
+      properties:
+        - Do not recommend deduplication based on textual similarity alone.
+        - Explain that DRY concerns duplicated knowledge, not coincidental text.

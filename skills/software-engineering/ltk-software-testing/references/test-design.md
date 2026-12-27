@@ -13,26 +13,28 @@ accurately:
   protocol.
 - End-to-end tests for important workflows across the assembled system.
 
-Use the project's existing toolchain. These levels are options, not a checklist
-requiring every kind of test for every change. Test count and line coverage
-alone do not establish confidence. Avoid introducing a test library for
-stylistic taste.
+These levels are options, not a checklist requiring every kind of test for every
+change. **Every behavior-bearing change needs meaningful test evidence.** A
+change that provably cannot alter behavior, such as a formatting-only edit or
+mechanical rename, may instead be supported by compiler, static-analysis, or
+precise diff checks; explain why behavior tests do not apply. Test count and
+line coverage alone do not establish confidence. Avoid introducing a test
+library for stylistic taste.
 
 Separate validation from verification when reporting a failure. Validation asks
-whether the requirement represents the right behavior for the user or operating
-context; verification asks whether the implementation satisfies that understood
-requirement. A correctly sorted output can verify an ascending-sort contract,
-while deciding whether ascending order was the required outcome is validation.
-When either is uncertain, record the assumption instead of presenting it as a
-software defect.
+whether the behavior represents the right outcome for the user or operating
+context; verification asks whether the implementation satisfies the understood
+contract. In this toolkit's code reviews, the code and commit message are the
+authoritative available evidence for the change. When they do not establish
+expected behavior, record the uncertainty rather than inventing a requirement.
 
 ## Design regression protection
 
 For a bug fix, reproduce the failure when practical, then verify the corrected
 behavior. Distinguish a test that fails for the relevant defect from one that
 fails because its setup is broken. Cover meaningful boundaries, negative cases,
-and error handling supported by the contract, rather than every implementation
-branch mechanically.
+error handling, and invariants supported by the code's contract, rather than
+every implementation branch mechanically.
 
 Assert outputs, state transitions, or externally meaningful interactions. Avoid
 tests coupled to private methods, incidental call order, internal
@@ -70,15 +72,10 @@ Report the exact checks, tested revision/state, and outcomes. Distinguish tests
 inspected from tests executed. A blocked integration environment leaves a gap;
 it does not turn an isolated unit test into an integration result.
 
-For browser-dependent evidence, follow
-[browser verification](browser-verification.md). Associate evidence with the
-revision and tested flows; do not transfer results from a completed stack to
-intermediate branches without qualification.
-
 ## Review existing tests
 
 Ask whether a realistic regression would fail the test and whether a harmless
 refactor would unnecessarily break it. Check setup isolation, resource cleanup,
 clear failures, supported error cases, and hidden dependence on ordering or
-global state. Document concrete coverage gaps and their risk without demanding
-tests for every low-impact mechanical edit.
+global state. Document concrete coverage gaps and their risk. Do not use
+coverage percentages or test counts as proxies for evidence quality.

@@ -1,153 +1,141 @@
 # Pragmatic clean code
 
-Use these to investigate a concrete maintenance concern.
+Use these heuristics to investigate concrete readability, correctness, and
+maintenance concerns. They are not a mechanical style checklist. The user's
+interpretation of *Clean Code* is summarized in the code-review skill's
+[Clean Code mapping](../../ltk-code-review/references/clean-code-mapping.md).
 
-### Make intent obvious
+## Express intent
 
-Names, control flow, types, and decomposition should make the important behavior
-understandable without reconstructing hidden assumptions. Comments are useful
-when they explain why, constraints, invariants, or non-obvious external
-behavior; do not require comments to compensate for unclear code.
+Names, types, control flow, decomposition, and public contracts should make
+purpose and behavior understandable without reconstructing hidden assumptions.
+Prefer domain language first, then technical terms where appropriate. Avoid
+meaningless distinctions, disinformation, encodings, mental mapping, puns, and
+gratuitous context already available from packages or IDE tooling.
 
-### Order code as a step-down narrative
+Name methods as operations/messages that communicate what an object or module
+does. Prefer purpose-revealing factories over generic construction when the
+creation intent matters. Public consumers should depend on a capability or
+domain concept rather than implementation labels. Respect explicit conventions
+such as Java `Impl` naming.
 
-Follow the Clean Code step-down rule: code should read like prose, moving from
-high-level intent to the details that implement it. Order functions and methods
-by their call relationships. Put a caller before its helpers, with dedicated
-helpers immediately below that caller in the order they are called. Place shared
-helpers below the callers that use them within the same module or class.
+## Abstraction and function design
 
-For example, keep this reading order:
+- Prefer one level of abstraction per function. A high-level operation may
+  contain several declarative steps at the same conceptual level; do not split
+  every statement into a tiny helper.
+- Use function size as a clue, not a threshold. Decompose when it improves
+  cohesion, naming, complexity, or testability. A cohesive longer function is
+  better than a swarm of trivial forwarding methods.
+- A conjunction in a function name can indicate multiple responsibilities;
+  investigate rather than treating it as proof.
+- Prefer early returns when they expose conditions and keep the normal path
+  clear.
+- Step-down ordering can make code easier to read: show an entry operation
+  before the helpers dedicated to it. Treat each public operation as a possible
+  reading block; shared helpers can follow the callers that use them. Do not
+  force one global call hierarchy on a class.
+- Prefer explicit public operations over public boolean flags that select
+  different behaviors. Internal flags may be acceptable when their meaning and
+  scope remain clear.
+- Avoid output parameters. Prefer returned values for transformations and
+  explicit commands for state changes.
+- Introduce argument/value objects when they model a coherent concept, preserve
+  related values, or enforce invariants. Do not wrap parameters without a
+  reason.
+- A switch or conditional is not automatically a defect. Repeated dispatch logic
+  for a stable set of domain variants may belong behind polymorphism or
+  composition. A single construction boundary that selects an implementation can
+  be appropriate.
 
-```javascript
-const block1 = () => {
-  func1();
-  sharedFunc();
-};
+## State and side effects
 
-const func1 = () => {};
+Prefer pure functions for calculations and transformations: the same inputs
+should produce the same result without hidden mutation or external effects.
 
-const block2 = () => {
-  sharedFunc();
-};
+Side effects are necessary and legitimate for commands such as assigning a fee,
+saving an order, initializing a session, or publishing an event. Make them
+explicit in the operation's name and contract, keep them localized, and avoid
+hiding unrelated work inside queries. The issue is not that an operation changes
+state; it is unexpected mutation, hidden I/O, ambient state, order dependence,
+or output arguments that conceal data flow.
 
-const sharedFunc = () => {};
-```
+Apply Command-Query Separation where useful: queries report information without
+mutation; commands change state without also returning unrelated domain data. A
+deliberate exception should have a clear contract. Do not infer that every
+application needs architectural CQRS.
 
-Preserve language initialization requirements when reordering declarations.
-In this example, invoke the functions only after their dependencies have been
-initialized. For recursive call groups, keep related functions together and
-start with the entry point.
+## Cohesion, coupling, and DRY
 
-### Keep responsibilities cohesive
+A function, class, module, or component should own a coherent responsibility and
+have a meaningful reason for change. Look for policy mixed with mechanism,
+feature envy, data shuttling without behavior, temporal coupling, transitive
+navigation, and dependencies on volatile implementation details.
 
-A function/method/class/module should have a coherent reason for the behavior it
-owns. Look for unrelated responsibilities, policy mixed with mechanism, and
-objects that merely shuttle data while behavior lives elsewhere.
+DRY means one source of truth for knowledge. Similar text is not enough to prove
+duplicated knowledge. Ask whether the fragments express the same rule and should
+change together. Keep coincidentally similar behavior separate when independent
+evolution is legitimate; do not introduce a wrong abstraction to remove visual
+duplication.
 
-Do not infer responsibility from class length alone. A long cohesive method can
-be preferable to many tiny methods when decomposition only adds indirection.
+## Encapsulation and domain types
 
-### Control complexity
+Protect invariants at the boundary that owns them. Callers should not need to
+remember an undocumented sequence of setters or operations. Use meaningful
+domain/value types when they name a concept, centralize validation, or make
+invalid states harder to express. Do not wrap every primitive mechanically.
 
-Prefer straightforward control flow. Look for deep nesting, unnecessary
-branching, boolean-state combinations, temporal coupling, duplicated
-conditionals, excessive callbacks, and abstractions that make the execution path
-harder to follow.
+Apply the Law of Demeter as a coupling heuristic: a consumer should usually ask
+an immediate collaborator to perform its responsibility rather than navigate its
+internal object graph. Do not flag fluent APIs or legitimate aggregate queries
+solely because they contain chained calls.
 
-When conditionals select behavior that belongs to distinct domain variants,
-consider polymorphism or composition. Keep a conditional when it is the clearer
-representation of a small, stable decision; a pattern name alone is not evidence
-for a hierarchy.
+## Errors and absence
 
-### Encapsulation
+Represent expected business outcomes with a `Result` or comparable algebraic
+type when supported by the language and project conventions. Reserve exceptions
+for exceptional failures. Follow established language idioms; Java projects may
+conventionally express failures through exceptions. Do not turn either approach
+into a universal rule.
 
-State invariants should be protected at the boundary that owns them. Avoid
-exposing mutable state or requiring callers to perform sequences of operations
-to maintain an object's validity.
+Preserve useful failure context and define errors for the caller's needs. Avoid
+catching merely to rethrow unchanged. Keep null at system boundaries when the
+external contract requires it, then convert it to an explicit nullable/optional
+representation internally. Avoid passing null through domain logic.
 
-### Abstraction should earn its place
+## Comments and documentation
 
-Introduce an abstraction when it captures a meaningful concept, protects a
-boundary, accommodates real variation, or improves testability in a concrete
-way. Do not create interfaces, factories, generic base classes, strategy
-hierarchies, or extension points solely because variation might exist later.
+Code should explain what it does. Comments that narrate control flow, duplicate
+the code, preserve commented-out code, or compensate for poor names are smells.
 
-Prefer composition when it produces a simpler dependency structure. Use
-polymorphism when different behaviors genuinely belong behind the same concept.
+Comments can legitimately explain why, intent, legal obligations, mathematical
+derivations, non-obvious invariants, warnings, or external constraints. Public
+API documentation is useful when it clarifies a contract. Do not require
+comments where names, types, and structure already communicate the behavior.
 
-### Coupling and cohesion
+## Patterns and simplicity
 
-Identify dependencies that make changes ripple unnecessarily. Prefer
-dependencies on stable concepts over volatile implementation details.
-Distinguish useful coupling required by the domain from accidental coupling
-caused by framework, persistence, transport, or utility details.
+Use GoF, Enterprise Integration Patterns, and Patterns of Enterprise Application
+Architecture as vocabulary for intent. Name a pattern when the design actually
+matches its intent and structure. Do not introduce Strategy, Factory,
+Repository, Adapter, or other pattern machinery to satisfy a checklist or
+speculative future variation.
 
-Apply the Law of Demeter as a coupling check: prefer asking an immediate
-collaborator to perform its responsibility over traversing its collaborators'
-internals. A test that requires elaborate chained mocks can reveal a boundary
-problem, but fluent APIs and genuine aggregate queries are not defects by
-themselves.
+Prefer composition when it simplifies dependencies. Use polymorphism when
+variants genuinely belong behind the same concept. A direct conditional is often
+clearer for a small, stable decision. Abstractions must capture a concept,
+protect a boundary, accommodate demonstrated variation, or improve testing in a
+concrete way.
 
-### DRY means duplicated knowledge, not duplicated text
+## Tests as design evidence
 
-Apply DRY in its original “once and only once” sense: avoid expressing the same
-knowledge in multiple places when a change to that knowledge would require
-coordinated updates. Do not mechanically eliminate every similar-looking
-fragment.
+Tests should communicate behavior and protect against realistic regressions.
+Prefer tests of observable contracts and domain invariants over private methods,
+internal state, incidental call order, or implementation representation. Keep
+tests readable, isolated, repeatable, and self-validating. One meaningful
+concept per test is a useful guideline; exactly one assertion is not a
+requirement.
 
-Treat coincidental similarity as potentially legitimate duplication. Consider
-whether two pieces of code are expected to change together before recommending
-unification.
-
-### Simplicity over speculative flexibility
-
-Do not reward generic solutions, hooks, configuration points, extension
-interfaces, or elaborate patterns that are not required by current behavior. A
-small direct design is preferable when it communicates the present requirement
-clearly.
-
-### Error handling
-
-Check whether errors are handled at the appropriate boundary, whether
-exceptions/results preserve useful context, whether failure states are explicit,
-and whether invalid states can propagate farther than necessary. Avoid catching
-errors merely to rethrow them unchanged.
-
-### Side effects and state
-
-Make side effects visible and localized. Look for hidden I/O, hidden mutation,
-global state, ambient context, order-dependent operations, and non-obvious
-lifecycle requirements.
-
-Use command-query separation where it clarifies a local API: a query reports
-information without mutation; a command changes state and does not also return
-domain information. A deliberate exception needs an explicit contract. Treat
-CQRS as an architectural separation only when distinct read and write models
-solve an observed scaling, security, or complexity need.
-
-### Data clumps
-
-When the same related values repeatedly travel together or require coordinated
-validation—such as a start and end date—consider a domain value object such as
-`DatePeriod`. Introduce it when it gives the relationship a name, protects an
-invariant, or removes duplicated knowledge; do not wrap incidental parameters
-mechanically.
-
-### Tests as design evidence
-
-Tests should expose behavior and intent. Prefer tests that isolate one
-meaningful condition and remain readable. Do not sacrifice test readability
-solely to eliminate small amounts of test duplication.
-
-## Source influences
-
-Consult when interpreting simple design or duplication of knowledge.
-
-- [Martin Fowler: Beck Design Rules](https://martinfowler.com/bliki/BeckDesignRules.html)
-- [Martin Fowler: Repetition / Once and Only Once](https://martinfowler.com/ieeeSoftware/repetition.pdf)
-- [Martin Fowler: Continuous Design](https://martinfowler.com/ieeeSoftware/continuousDesign.pdf)
-
-Use these as contextual heuristics. Similar text is not enough to establish
-duplicated knowledge; ask whether the fragments should change together. Favor
-design that communicates current intent without speculative extension points.
+Meaningful test evidence is required for behavior-bearing code. TDD is a useful
+technique, not a mandatory sequence. Code without tests is not trusted. Do not
+use coverage percentages or test counts as proxies for quality.

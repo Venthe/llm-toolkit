@@ -23,3 +23,11 @@ profiles:
       - software-engineering/ltk-write-commit-message
       - software-engineering/ltk-write-pull-request
       - software-engineering/ltk-write-ticket
+  code-reviewer:
+    soul: agents/code-reviewer.md
+    skills:
+      - software-engineering/ltk-code-review
+      - software-engineering/ltk-software-development
+      - software-engineering/ltk-software-testing
+      - software-engineering/ltk-git-version-control
+    mcp: []

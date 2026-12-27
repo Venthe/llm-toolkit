@@ -1,57 +1,99 @@
-# Object-oriented design
+# Object-oriented and pattern-oriented design
 
-Use when objects and their contracts are meaningful to the task. Pure functions,
-data records, and procedural modules remain appropriate where they are clearer.
+Use object-oriented design where objects, behavior, invariants, and contracts
+make the model clearer. Pure functions, data records, and procedural modules
+remain appropriate when they express the problem more directly.
 
-## Model behavior and invariants
+## Domain concepts and invariants
 
-Place rules with the concept that owns them. Constructors and operations should
-protect valid states; callers should not need to remember an undocumented
-sequence of setters. Use value objects when they make a meaningful domain
-distinction or centralize validation, not to wrap every primitive mechanically.
+- Use domain language for domain types and operations. A type should name a
+  meaningful concept, not merely a framework or storage representation.
+- Place behavior with the concept that owns it. Protect invariants through
+  constructors, domain operations, value objects, aggregates, or explicit
+  validation at the appropriate boundary.
+- Use entities and value objects where identity, equality, lifecycle, or
+  immutability make a real domain distinction. Do not turn every primitive into
+  a wrapper or every record into a behavior-rich object.
+- Keep application orchestration distinct from domain behavior. Application
+  services coordinate a use case; they should not become procedural containers
+  for all domain rules.
+- Keep transport and persistence DTOs distinct from domain objects when their
+  contracts or lifecycles differ. A DTO is allowed to be a data structure.
 
-Avoid both primitive obsession and message obsession. Replace primitives with a
-domain type when it names a real concept, makes invalid states harder to
-express, or centralizes its rules; do not create a type merely to avoid a
-primitive. Likewise, keep behavior with the concept that owns it, while avoiding
-chains of small forwarding objects that obscure useful behavior.
+## Interfaces and public contracts
 
-Keep mutable state private and consider defensive copies or immutable values at
-ownership boundaries. Data transfer objects can appropriately carry data without
-business behavior; distinguish them from objects responsible for domain rules.
+- Name interfaces by the capability or domain concept they represent, not by the
+  fact that the language calls them interfaces. Avoid encoding `I` or
+  `Interface` in a public contract merely to expose implementation mechanics.
+- An implementation name such as `OrderServiceImpl` is acceptable when it
+  follows the language or framework convention. The public consumer-facing
+  contract should remain the domain capability, such as `OrderService` .
+- Define interfaces around client-relevant operations and stable boundaries. Do
+  not expose implementation methods merely to mirror a concrete class.
+- A module's public API should compose the domain journey and hide internal
+  repositories, ORM types, framework lifecycle, transport details, and low-level
+  orchestration.
+- Prefer explicit constructor dependencies over hidden service lookup or global
+  mutable state.
 
-State preconditions, postconditions, and invariants at the boundary that owns
-them. Enforce them through types, constructors, operations, or explicit errors
-as appropriate; Design by Contract does not require a particular assertion
-library. Objects should either create valid collaborators or own meaningful
-business behavior, except for deliberately simple transport or persistence data.
+## State, side effects, and contracts
 
-## Contracts and variation
+- Prefer pure functions for deterministic calculations and transformations.
+- Stateful domain commands are legitimate. Make mutation explicit, local, and
+  guarded by the invariants of the owning object or aggregate.
+- Queries should not mutate state. Commands should communicate their effects and
+  avoid output arguments or hidden I/O.
+- State preconditions, postconditions, and invariants through types and
+  meaningful operations. Use assertions where they clarify an invariant, not as
+  a substitute for input validation or error handling.
+- Avoid public APIs that require callers to perform a fragile sequence of
+  mutations to construct a valid object.
 
-Use interfaces to describe a client-relevant capability or external boundary.
-Avoid exposing methods a client does not need merely to mirror an
-implementation. Prefer explicit dependencies over hidden service lookup or
-global mutable state.
+## Inheritance and composition
 
-Inheritance requires substitutability: a subtype must preserve the promises
-clients rely on, including failure behavior and invariants. Prefer composition
-when the relationship is only code reuse or when inheritance complicates state
-and lifecycle. Do not introduce a strategy hierarchy for hypothetical variation.
+Inheritance requires substitutability: a subtype must preserve promises clients
+rely on, including invariants and failure behavior. Do not use inheritance
+merely to reuse implementation. Prefer composition when it yields a clearer
+dependency and lifecycle model.
+
+Use polymorphism when distinct behaviors genuinely represent variants of the
+same concept. A single explicit selection boundary or switch can be appropriate
+when creating the polymorphic instance; do not allow identical dispatch logic to
+spread throughout the system.
+
+## Design patterns as vocabulary
+
+Patterns from GoF, Enterprise Integration Patterns, and Patterns of Enterprise
+Application Architecture are useful because their names communicate a known
+intent and trade-off.
+
+- Recognize and name a pattern when its problem, context, forces, and structure
+  genuinely match.
+- Prefer the pattern's intent over imitation of a canonical class diagram.
+- Do not create a Strategy hierarchy for a single stable branch, a Factory
+  around an obvious constructor, a Repository for every data access operation,
+  or an Adapter where no boundary exists.
+- Apply patterns to domain concepts when they clarify the model; do not force a
+  domain to fit a pattern.
+- For persistence, assess whether Repository, Data Mapper, Active Record, Unit
+  of Work, or Gateway provides a meaningful boundary. Do not treat any one
+  pattern as universally correct.
 
 ## Review questions
 
-- Whether objects protect their own invariants.
-- Whether behavior is located with the data/concept it belongs to.
-- Whether inheritance represents a genuine substitutable relationship rather
-  than code reuse.
-- Whether interfaces represent a client-relevant contract rather than
-  implementation camouflage.
-- Whether value objects or domain types would make invalid states harder to
-  represent.
-- Whether composition would simplify a complicated inheritance or dependency
-  structure.
-- Whether static/global helpers conceal dependencies or merely package genuinely
-  pure operations.
+- Does each domain object protect the invariants it owns?
+- Does the public module API express a domain journey rather than technical
+  mechanics?
+- Are interfaces named and shaped around client needs?
+- Is an interface or abstraction protecting a real boundary or variation?
+- Does inheritance preserve substitutability?
+- Would composition simplify dependencies or lifecycle?
+- Is a pattern used because its intent fits, and is that intent visible in the
+  code?
+- Are side effects explicit, and are queries free of mutation?
+- Can behavior be tested through public contracts without exposing private
+  state?
 
-Avoid using SOLID as a numerical scorecard. Use the principles to explain
-concrete coupling, cohesion, substitutability, or dependency problems.
+Do not use SOLID or any pattern catalogue as a numerical scorecard. Explain the
+concrete coupling, cohesion, invariant, substitutability, or testability
+problem.
